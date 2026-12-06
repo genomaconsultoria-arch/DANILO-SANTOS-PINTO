@@ -1222,7 +1222,9 @@ function carregaScript(src, global){
   });
 }
 async function lerExcel(arq){
-  const XLSX = await carregaScript("vendor/xlsx.full.min.js", "XLSX");
+  /* Usa a cópia hospedada junto com o app; na prévia do Claude, a do CDN */
+  const XLSX = await carregaScript("vendor/xlsx.full.min.js", "XLSX")
+    .catch(()=> carregaScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", "XLSX"));
   const wb = XLSX.read(await arq.arrayBuffer(), { type:"array", cellDates:true });
   /* Prefere a aba "Receitas x Despesas"; senão a primeira que tiver Data e Valor */
   const nomes = wb.SheetNames;
