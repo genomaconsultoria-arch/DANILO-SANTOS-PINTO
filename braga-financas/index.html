@@ -172,6 +172,7 @@
   .sheet .list button{text-align:left}
   .sugestao{font-size:11.5px;color:var(--acc2)}
 
+  .per input{width:150px}
   /* Mobile */
   #mbar{display:none}
   @media (max-width:820px){
@@ -185,6 +186,65 @@
     .form{grid-template-columns:1fr}
     .actions input[type=search]{width:100%!important}
     .cad-grid{grid-template-columns:1fr!important}
+    /* filtros em grade de 2 colunas */
+    .topbar .actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+    .topbar .actions>*{width:100%!important;min-width:0}
+    .topbar .actions input[type=search]{grid-column:1/-1}
+    .topbar .actions label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--mut)}
+    .topbar .actions label input,.topbar .actions label select{width:100%}
+    .per input{width:100%}
+    /* listas viram cartões */
+    .panel.scroll{padding:8px}
+    table.lista-lanc thead{display:none}
+    table.lista-lanc,table.lista-lanc tbody,table.lista-lanc tfoot{display:block;width:100%}
+    table.lista-lanc tbody tr{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"f f v" "d e s" "p p p" "ds ds ds" "a a a";gap:4px 10px;padding:12px 8px;border-bottom:1px solid var(--line)}
+    table.lista-lanc td{padding:0!important;border:none!important;min-width:0;white-space:normal}
+    table.lista-lanc td:nth-child(1){grid-area:d;color:var(--mut);font-size:12px}
+    table.lista-lanc td:nth-child(2){grid-area:f;font-weight:600;font-size:14.5px}
+    table.lista-lanc td:nth-child(3){grid-area:p}
+    table.lista-lanc td:nth-child(4){grid-area:e;color:var(--mut);font-size:12px}
+    table.lista-lanc td:nth-child(5){display:none}
+    table.lista-lanc td:nth-child(6){grid-area:s;justify-self:end}
+    table.lista-lanc td:nth-child(7){grid-area:ds;font-size:12.5px}
+    table.lista-lanc td:nth-child(7):empty{display:none}
+    table.lista-lanc td:nth-child(8){grid-area:v;font-weight:700;font-size:15px;white-space:nowrap}
+    table.lista-lanc td:nth-child(9){grid-area:a;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding-top:6px!important}
+    table.lista-lanc .tag{white-space:normal}
+    table.lista-lanc tfoot tr{display:flex;justify-content:space-between;padding:12px 8px;font-weight:600}
+    table.lista-lanc tfoot td{padding:0!important;border:none!important}
+    table.lista-lanc tfoot td:last-child{display:none}
+    /* análise: coluna de nomes estreita */
+    table.sticky th:first-child,table.sticky td:first-child{min-width:132px;max-width:44vw;font-size:12px}
+    table.sticky td,table.sticky th{padding:9px 8px}
+    tr.grp td:first-child,tr.lanc-row td:first-child{padding-left:8px!important}
+    .genoma{flex-wrap:wrap;justify-content:center;max-width:100%}
+    .genoma img{height:32px;max-width:100%}
+    .kpis{grid-template-columns:1fr 1fr!important}
+    .kpi strong{font-size:17px!important}
+    .kpi.bal{grid-column:1/-1}
+  }
+  @media (max-width:340px){ .kpis{grid-template-columns:1fr!important} .anx-drop small{display:none} }
+  .btn-filtros{display:none}
+  @media (max-width:820px){
+    .btn-filtros{display:flex;align-items:center;justify-content:space-between;gap:8px;grid-column:1/-1}
+    .btn-filtros small{color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .topbar .actions:not(.abertos)>*:not(.btn-filtros):not(input[type=search]):not(.btn-primary):not([data-an]){display:none!important}
+    .topbar .actions .btn-primary{grid-column:1/-1}
+    .topbar .actions.abertos .btn-primary{grid-column:auto}
+  }
+  /* telas de toque: alvos de no mínimo ~40px */
+  @media (pointer:coarse){
+    .btn-sm,.nf-btn,.clip{min-height:38px;padding:8px 12px}
+    .clip{min-width:40px}
+    .pill-btn{min-height:38px;display:inline-flex;align-items:center}
+    .val-link{padding:10px 4px;margin:-10px -4px}
+    #nfFechar,#grpFechar,#detFechar,#vaFechar{min-width:40px;min-height:40px}
+    .anx-item button{min-height:38px}
+  }
+  @media (max-height:420px) and (orientation:landscape){
+    .modal,.sheet{align-items:flex-start;padding:8px}
+    .box{max-height:calc(100vh - 16px)}
+    #mbar{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
   }
   .anx{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
   .anx-cab{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -312,8 +372,8 @@
       <div class="topbar">
         <div><h1><span class="mini-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="url(#lgBraga)"/><text x="32" y="46" text-anchor="middle" font-family="Inter,system-ui,Arial,sans-serif" font-weight="800" font-size="44" fill="#ffffff">$</text></svg></span>Painel</h1><div class="sub">Visão geral do período</div></div>
         <div class="actions">
-          <label>De <input type="date" id="pDe"></label>
-          <label>Até <input type="date" id="pAte"></label>
+          <label class="per">De <input type="date" id="pDe" class="perDe"></label>
+          <label class="per">Até <input type="date" id="pAte" class="perAte"></label>
           <label>Empresa <select id="pEmp"></select></label>
           <button data-excel data-papel="gestor">Exportar Excel</button>
           <button class="btn-primary" data-new="despesa">Novo lançamento</button>
@@ -329,6 +389,7 @@
         <div><h1><span class="mini-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="url(#lgBraga)"/><text x="32" y="46" text-anchor="middle" font-family="Inter,system-ui,Arial,sans-serif" font-weight="800" font-size="44" fill="#ffffff">$</text></svg></span>Receitas</h1><div class="sub">Comissões e recebimentos por cliente e plano de contas</div></div>
         <div class="actions">
           <input type="search" id="buscaR" placeholder="Buscar cliente, plano, descrição…" style="width:260px">
+          <label class="per">De <input type="date" class="perDe"></label><label class="per">Até <input type="date" class="perAte"></label>
           <select id="stR"><option value="">Todos os status</option><option value="pago">Pago / recebido</option><option value="pendente">Pendente</option><option value="nao">Não informado</option></select>
           <select id="fvR"><option value="">Fixo e variável</option><option>Fixo</option><option>Variável</option><option value="nao">Não informado</option></select>
           <select id="empR"></select>
@@ -345,6 +406,7 @@
         <div><h1><span class="mini-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="url(#lgBraga)"/><text x="32" y="46" text-anchor="middle" font-family="Inter,system-ui,Arial,sans-serif" font-weight="800" font-size="44" fill="#ffffff">$</text></svg></span>Despesas</h1><div class="sub">Pagamentos por fornecedor e plano de contas</div></div>
         <div class="actions">
           <input type="search" id="buscaD" placeholder="Buscar fornecedor, plano, descrição…" style="width:260px">
+          <label class="per">De <input type="date" class="perDe"></label><label class="per">Até <input type="date" class="perAte"></label>
           <select id="stD"><option value="">Todos os status</option><option value="pago">Pago</option><option value="pendente">Pendente</option><option value="nao">Não informado</option></select>
           <select id="fvD"><option value="">Fixo e variável</option><option>Fixo</option><option>Variável</option><option value="nao">Não informado</option></select>
           <select id="empD"></select>
@@ -360,6 +422,8 @@
       <div class="topbar">
         <div><h1><span class="mini-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="url(#lgBraga)"/><text x="32" y="46" text-anchor="middle" font-family="Inter,system-ui,Arial,sans-serif" font-weight="800" font-size="44" fill="#ffffff">$</text></svg></span>Análise mensal</h1><div class="sub">Despesas por centro › conta › sub-conta › lançamento, por mês</div></div>
         <div class="actions">
+          
+          <label class="per">De <input type="date" class="perDe"></label><label class="per">Até <input type="date" class="perAte"></label>
           <select id="fvA"><option value="">Fixo e variável</option><option>Fixo</option><option>Variável</option><option value="nao">Não informado</option></select>
           <select id="stA"><option value="">Todos os status</option><option value="pago">Pago</option><option value="pendente">Pendente</option><option value="nao">Não informado</option></select>
           <button data-an="open">Expandir tudo</button>
@@ -855,9 +919,41 @@ function opcoesEmpresa(sel, todas=true){
 /* =========================================================
    RENDER
    ========================================================= */
+/* Período único: o mesmo De/Até vale para Painel, Receitas, Despesas, Análise e Excel */
+let PER_INI = false;
+function setPeriodo(de, ate){
+  document.querySelectorAll(".perDe").forEach(i=> i.value = de);
+  document.querySelectorAll(".perAte").forEach(i=> i.value = ate);
+}
+function periodo(){ return { de: $("pDe").value, ate: $("pAte").value }; }
+document.addEventListener("change", e=>{
+  if(!e.target.matches(".perDe, .perAte")) return;
+  let de = e.target.matches(".perDe") ? e.target.value : $("pDe").value;
+  let ate = e.target.matches(".perAte") ? e.target.value : $("pAte").value;
+  if(de && ate && de > ate){ if(e.target.matches(".perDe")) ate = de; else de = ate; }
+  setPeriodo(de, ate); render();
+});
+/* Celular: filtros recolhidos num botão com resumo */
+function resumoFiltros(acts){
+  const de = $("pDe").value, ate = $("pAte").value;
+  const mes = d => d ? `${MESES[Number(d.slice(5,7))-1]}/${d.slice(2,4)}` : "";
+  const partes = [de||ate ? `${mes(de)||"início"}–${mes(ate)||"hoje"}` : "todo o período"];
+  acts.querySelectorAll("select").forEach(sel=>{ if(sel.value) partes.push(sel.options[sel.selectedIndex].text); });
+  return partes.join(" · ");
+}
+document.querySelectorAll(".topbar .actions").forEach(acts=>{
+  if(!acts.querySelector("select, .per")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn-filtros";
+  b.innerHTML = `<span>⚙ Filtros</span><small></small>`;
+  b.onclick = ()=>{ acts.classList.toggle("abertos"); b.querySelector("span").textContent = acts.classList.contains("abertos") ? "▴ Fechar filtros" : "⚙ Filtros"; };
+  acts.prepend(b);
+});
+document.addEventListener("change", e=>{ if(e.target.closest(".topbar .actions")) atualizaResumoFiltros(); });
+function atualizaResumoFiltros(){ document.querySelectorAll(".btn-filtros").forEach(b=> b.querySelector("small").textContent = resumoFiltros(b.parentElement)); }
 function render(){
   if(!DB) return;
-  if(!$("pDe").value){ $("pDe").value = "2026-01-01"; $("pAte").value = "2026-12-31"; }
+  atualizaResumoFiltros();
+  if(!PER_INI){ PER_INI = true; const a = String(new Date().getFullYear()); setPeriodo(a+"-01-01", a+"-12-31"); }
   opcoesEmpresa($("pEmp")); opcoesEmpresa($("empR")); opcoesEmpresa($("empD"));
   const on = id => $(id).classList.contains("on");
   if(on("v-painel")) renderPainel();
@@ -936,13 +1032,13 @@ function stPill(st, tipo){
 function proxStatus(s){ return s==="pendente" ? "pago" : s==="pago" ? "" : "pendente"; }
 
 function renderLista(tipo, divId, buscaId, empId, stId, fvId){
-  const lista = filtra(tipo, { q: $(buscaId).value, emp: $(empId).value, st: $(stId).value, fv: $(fvId).value });
+  const lista = filtra(tipo, { ...periodo(), q: $(buscaId).value, emp: $(empId).value, st: $(stId).value, fv: $(fvId).value });
   const total = lista.reduce((s,l)=>s+l.v,0);
   const cliente = tipo==="receita" ? "Cliente" : "Fornecedor";
   const podeExcluir = ehGestor();
   const contaAnx = {}; (DB.anexos||[]).forEach(a=>{ contaAnx[a.lanc_id] = (contaAnx[a.lanc_id]||0) + 1; });
   $(divId).innerHTML = lista.length ? `
-    <table><thead><tr><th>Data</th><th>${cliente}</th><th>Plano de contas</th><th>Empresa</th><th>Fixo / Variável</th><th>Status</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
+    <table class="lista-lanc"><thead><tr><th>Data</th><th>${cliente}</th><th>Plano de contas</th><th>Empresa</th><th>Fixo / Variável</th><th>Status</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
     <tbody>${lista.slice(0,600).map(l=>`<tr>
       <td>${fmtData(l.d)}</td><td>${esc(l.f||"—")}</td><td><span class="tag">${esc(rotuloPlano({cod:l.cc,centro:l.c,conta:l.co,sub:l.s})||"Sem plano")}</span></td>
       <td>${esc(l.e||"—")}</td><td>${esc(l.fv||"Não informado")}</td>
@@ -950,7 +1046,7 @@ function renderLista(tipo, divId, buscaId, empId, stId, fvId){
       <td class="mut">${esc(l.ds||"")}</td>
       <td class="num ${tipo==='receita'?'pos':'neg'}">${tipo==='receita'?'+':'−'} ${fmt(l.v)}</td>
       <td class="acoes">${(n=>`<button class="clip${n?' tem':''}" data-anx="${esc(l.id)}" title="${n?n+' anexo(s): ver ou anexar':'Anexar comprovante'}" aria-label="${n?n+' anexos':'Anexar comprovante'}">📎${n?' '+n:''}</button>`)(contaAnx[l.id]||0)} ${tipo==="receita" ? (l.nf ? `<button class="nf-btn ok" data-nfse="${esc(l.id)}" title="NFS-e emitida: ver ou alterar">✓ NF ${esc(l.nf)}</button> ` : `<button class="nf-btn" data-nfse="${esc(l.id)}" title="Emitir a nota fiscal de serviço desta receita">🧾 Emitir NFS-e</button> `) : ""}<button class="btn-sm" data-edit="${esc(l.id)}">Editar</button>${podeExcluir?` <button class="btn-sm" data-del="${esc(l.id)}">Excluir</button>`:''}</td></tr>`).join("")}</tbody>
-    <tfoot><tr><td colspan="7">${lista.length} lançamento(s)${lista.length>600?' · mostrando os 600 mais recentes':''}</td><td class="num">${fmt(total)}</td><td></td></tr></tfoot></table>`
+    <tfoot><tr><td colspan="7">${lista.length} lançamento(s) no período${lista.length>600?' · mostrando os 600 mais recentes':''}</td><td class="num">${fmt(total)}</td><td></td></tr></tfoot></table>`
     : `<div class="empty">Nenhum lançamento encontrado</div>`;
 }
 
@@ -994,7 +1090,7 @@ function linhasAnalise(no, depth, meses, out){
     if(aberto) linhasAnalise(k, depth+1, meses, out);
   }
 }
-function filtraAnalise(){ return filtra("despesa", { fv: $("fvA").value, st: $("stA").value }); }
+function filtraAnalise(){ return filtra("despesa", { ...periodo(), fv: $("fvA").value, st: $("stA").value }); }
 const ANL_GRUPOS = new Map();
 function renderAnalise(){
   ANL_GRUPOS.clear();
@@ -2028,7 +2124,7 @@ aplicaTema(lerTema());
 /* =========================================================
    INÍCIO
    ========================================================= */
-["pDe","pAte","pEmp"].forEach(id=> $(id).addEventListener("change", render));
+$("pEmp").addEventListener("change", render);
 ["buscaR","buscaD"].forEach(id=> $(id).addEventListener("input", render));
 ["empR","empD","stR","fvR","stD","fvD","fvA","stA"].forEach(id=> $(id).addEventListener("change", render));
 
