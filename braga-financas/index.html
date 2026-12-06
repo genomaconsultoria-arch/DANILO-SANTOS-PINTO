@@ -217,6 +217,16 @@
   .anx-vcorpo p{color:var(--mut);padding:30px;text-align:center;line-height:1.6}
   .btn-link{display:inline-flex;align-items:center;padding:9px 16px;border-radius:10px;text-decoration:none}
   .toast-acao{display:flex;align-items:center;gap:12px;border-color:var(--acc)}
+  .val-link{border:none;background:none;padding:2px 4px;margin:-2px -4px;color:inherit;font:inherit;border-radius:6px;text-decoration:underline dotted;text-underline-offset:3px}
+  .val-link:hover{background:var(--card);color:var(--acc2)}
+  .det-valor{font-size:26px;font-weight:700;margin:4px 0 14px}
+  .det-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+  .det-grid div{min-width:0}.det-grid .full{grid-column:1/-1}
+  .det-grid dt{color:var(--mut);font-size:11.5px;margin-bottom:2px}
+  .det-grid dd{font-size:13.5px;overflow-wrap:anywhere}
+  .det-anx>b{display:block;margin-bottom:8px}
+  .det-anx .vazio{color:var(--mut);font-size:12.5px;border:1px dashed var(--line);border-radius:10px;padding:10px;text-align:center}
+  @media (max-width:560px){ .det-grid{grid-template-columns:1fr} }
   .nf-btn{border:1px solid var(--line);background:none;border-radius:8px;padding:5px 9px;font-size:12px;color:var(--txt);white-space:nowrap}
   .nf-btn:hover{border-color:var(--acc)}
   .nf-btn.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok)}
@@ -269,7 +279,7 @@
 <!-- APP -->
 <div id="app" class="hidden">
   <aside>
-    <div class="brand"><img class="logo" src="assets/icons/icon-192.png" alt="Braga Financeiro"><div><b>Braga Financeiro</b><small>Grupo Braga · Fluxo de Caixa</small></div></div>
+    <div class="brand"><img class="logo" src="assets/icons/icon-192.png" alt="Braga Financeiro"><div><b>Braga Financeiro</b><small>Fluxo de Caixa</small></div></div>
     <nav class="menu" id="menu">
       <button data-view="painel" class="active">Painel</button>
       <button data-view="receitas">Receitas</button>
@@ -435,6 +445,17 @@
       </label>
     </section>
     <div class="form-actions"><button type="button" id="mCancel">Cancelar</button><button type="submit" form="formLanc" class="btn-primary">Salvar</button></div>
+  </div>
+</div>
+
+<!-- Detalhe do lançamento -->
+<div class="modal" id="modalDet">
+  <div class="box" role="dialog" aria-labelledby="detTit">
+    <div class="nf-cab"><div><h3 id="detTit">Lançamento</h3><p class="hint" id="detSub" style="margin:2px 0 0"></p></div><button type="button" class="btn-sm" id="detFechar" aria-label="Fechar">✕</button></div>
+    <div class="det-valor" id="detValor"></div>
+    <dl class="det-grid" id="detGrid"></dl>
+    <div class="det-anx"><b>📎 Comprovantes e anexos</b><div id="detAnexos" class="anx-lista"></div></div>
+    <div class="form-actions"><button type="button" id="detAnexar">📎 Anexar comprovante</button><button type="button" id="detNf" hidden>🧾 NFS-e</button><button type="button" class="btn-primary" id="detEditar">Editar</button></div>
   </div>
 </div>
 
@@ -933,7 +954,7 @@ function montaArvoreAnalise(lista){
       no = no.kids.get(p); soma(no, l);
     });
     const m = mesDe(l.d);
-    no.kids.set(l.id, { nome:`${fmtData(l.d)} · ${l.f||l.ds||"—"}`, key:chave+"›"+l.id, leaf:true, lanc:l, total:l.v, m: m ? {[m]:l.v} : {}, kids:new Map() });
+    no.kids.set(l.id, { nome: l.f||l.ds||"—", key:chave+"›"+l.id, leaf:true, lanc:l, total:l.v, m: m ? {[m]:l.v} : {}, kids:new Map() });
   });
   return raiz;
 }
@@ -941,11 +962,13 @@ function coletaChaves(no, set){ no.kids.forEach(k=>{ if(!k.leaf){ set.add(k.key)
 function linhasAnalise(no, depth, meses, out){
   const kids = [...no.kids.values()].sort((a,b)=> b.total-a.total);
   for(const k of kids){
-    const celulas = meses.map(m=>`<td class="num">${k.m[m]?fmt(k.m[m]):"—"}</td>`).join("");
     if(k.leaf){
-      out.push(`<tr class="lanc-row"><td style="padding-left:${12+depth*18}px"><span class="mut">↳</span> <button class="link" data-edit="${esc(k.lanc.id)}">${esc(k.nome)}</button> ${stPill(k.lanc.st,"despesa")}</td>${celulas}<td class="num neg">${fmt(k.total)}</td></tr>`);
+      const id = esc(k.lanc.id), nAnx = (DB.anexos||[]).filter(a=>a.lanc_id===k.lanc.id).length;
+      const cel = meses.map(m=>`<td class="num">${k.m[m]?`<button class="val-link" data-ver="${id}" title="Abrir o lançamento">${fmt(k.m[m])}</button>`:"—"}</td>`).join("");
+      out.push(`<tr class="lanc-row"><td style="padding-left:${12+depth*18}px"><span class="mut">↳</span> <button class="link" data-ver="${id}">${esc(k.nome)}</button> ${stPill(k.lanc.st,"despesa")}${nAnx?` <span class="mut" title="${nAnx} anexo(s)">📎${nAnx}</span>`:""}</td>${cel}<td class="num neg"><button class="val-link" data-ver="${id}" title="Abrir o lançamento">${fmt(k.total)}</button></td></tr>`);
       continue;
     }
+    const celulas = meses.map(m=>`<td class="num">${k.m[m]?fmt(k.m[m]):"—"}</td>`).join("");
     const temFilhos = k.kids.size>0, aberto = anAberto.has(k.key);
     out.push(`<tr class="grp d${Math.min(depth,2)}" data-node="${esc(k.key)}"><td style="padding-left:${10+depth*18}px"><span class="tgl">${temFilhos?(aberto?"▾":"▸"):"·"}</span> ${esc(k.nome)}</td>${celulas}<td class="num neg">${fmt(k.total)}</td></tr>`);
     if(aberto) linhasAnalise(k, depth+1, meses, out);
@@ -961,7 +984,7 @@ function renderAnalise(){
     <table class="sticky"><thead><tr><th>Centro › Conta › Sub-conta › Lançamento</th>${meses.map(m=>`<th class="num">${MESES[Number(m.slice(5,7))-1]}/${m.slice(2,4)}</th>`).join("")}<th class="num">Total</th></tr></thead>
     <tbody>${out.join("")}</tbody>
     <tfoot><tr><td>Total geral</td>${meses.map(m=>`<td class="num">${fmt(raiz.m[m]||0)}</td>`).join("")}<td class="num">${fmt(raiz.total)}</td></tr></tfoot></table>
-    <p class="note">Toque em uma linha para abrir o nível. Toque em um lançamento para editar. Lançamentos sem data entram no total, mas não nas colunas de mês.</p>`
+    <p class="note">Toque em uma linha para abrir o nível. Toque no valor de um lançamento para ver data, anexos, NF e demais detalhes. Lançamentos sem data entram no total, mas não nas colunas de mês.</p>`
     : `<div class="empty">Nenhuma despesa com esses filtros</div>`;
 }
 
@@ -1101,6 +1124,8 @@ document.addEventListener("click", e=>{
   if(rf){ executa({ tipo:"rmForn", id: rf.dataset.rmForn }); return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ abreEdicao(ed.dataset.edit); return; }
+  const vr = e.target.closest("[data-ver]");
+  if(vr){ abreDetalhe(vr.dataset.ver); return; }
   const nfb = e.target.closest("[data-nfse]");
   if(nfb){ abreNfse(nfb.dataset.nfse); return; }
   const ax = e.target.closest("[data-anx]");
@@ -1300,6 +1325,42 @@ $("nfSalvar").onclick = ()=>{
   if(nf) toastInstal(`NFS-e nº ${nf} registrada ✓`);
   fechaNfse();
 };
+
+/* Detalhe (somente leitura) de um lançamento: data, plano, status, NF, anexos… */
+let detId = null;
+function abreDetalhe(id){
+  const l = lancs().find(x=>x.id===id); if(!l) return;
+  detId = id;
+  const rec = l.t==="receita";
+  $("detTit").textContent = l.f || l.ds || "Lançamento";
+  $("detSub").textContent = rec ? "Receita" : "Despesa";
+  $("detValor").innerHTML = `<span class="${rec?'pos':'neg'}">${rec?'+':'−'} ${fmt(l.v)}</span>`;
+  const it = (r, v, full)=> `<div${full?' class="full"':''}><dt>${r}</dt><dd>${v}</dd></div>`;
+  $("detGrid").innerHTML =
+    it("Data", fmtData(l.d) || "Sem data") + it("Status", stPill(l.st, l.t)) +
+    it(rec?"Cliente":"Fornecedor", esc(l.f||"—")) + it("Empresa", esc(l.e||"—")) +
+    it("Plano de contas", esc(rotuloPlano({cod:l.cc,centro:l.c,conta:l.co,sub:l.s})||"Sem plano"), true) +
+    it("Fixo / Variável", esc(l.fv||"Não informado")) + it("NFS-e", l.nf ? `nº ${esc(l.nf)}` : (rec ? "Não emitida" : "—")) +
+    (l.ds ? it("Descrição", esc(l.ds), true) : "") +
+    it("Origem", esc({planilha:"Planilha inicial", manual:"Lançamento manual", xml:"XML de nota", ofx:"Extrato OFX", pdf:"PDF", qr:"QR Code / código", boleto:"Boleto", pix:"Pix", nfce:"Cupom NFC-e"}[l.origem] || l.origem || "—"));
+  renderDetAnexos();
+  $("detNf").hidden = !rec || !ehGestor();
+  $("detNf").textContent = l.nf ? `🧾 NFS-e nº ${l.nf}` : "🧾 Emitir NFS-e";
+  $("modalDet").classList.add("on");
+}
+function renderDetAnexos(){
+  const lista = (DB.anexos||[]).filter(a=> a.lanc_id===detId);
+  $("detAnexos").innerHTML = lista.length ? lista.map(a=> `<div class="anx-item"><span class="ic">${iconeAnx(a.nome, a.mime)}</span>
+    <span class="nm"><b title="${esc(a.nome)}">${esc(a.nome)}</b><small>${tamanhoTxt(a.tamanho)} · ${fmtQuando(a.criado_em)}</small></span>
+    <button type="button" data-ver-anx="${esc(a.id)}">Ver</button></div>`).join("") : `<div class="vazio">Nenhum anexo neste lançamento</div>`;
+}
+const fechaDet = ()=>{ $("modalDet").classList.remove("on"); detId = null; };
+$("detFechar").onclick = fechaDet;
+$("modalDet").addEventListener("click", e=>{ if(e.target.id==="modalDet") fechaDet(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("modalDet").classList.contains("on") && !$("modalAnexo").classList.contains("on")) fechaDet(); });
+$("detEditar").onclick = ()=>{ const id = detId; fechaDet(); abreEdicao(id); };
+$("detAnexar").onclick = ()=>{ const id = detId; fechaDet(); abreEdicao(id); setTimeout(()=>{ $("anxSec").scrollIntoView({behavior:"smooth", block:"center"}); $("anxInput").click(); }, 80); };
+$("detNf").onclick = ()=>{ const id = detId; fechaDet(); abreNfse(id); };
 
 let vaURL = null;
 async function verAnexo(id){
