@@ -1279,7 +1279,7 @@ function lerXML(txt){
 async function textoComCharset(arq){
   const buf = await arq.arrayBuffer();
   const utf = new TextDecoder("utf-8").decode(buf);
-  if(/CHARSET:\s*(1252|ISO-?8859)/i.test(utf) || utf.includes("�")) return new TextDecoder("windows-1252").decode(buf);
+  if(/CHARSET:\s*(1252|ISO-?8859)/i.test(utf) || utf.includes("\uFFFD")) return new TextDecoder("windows-1252").decode(buf);
   return utf;
 }
 function lerOFX(txt){
