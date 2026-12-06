@@ -411,7 +411,12 @@
    - SERVIDOR (Hostinger): dados no MySQL, iguais em todos os aparelhos (api.php).
    - LOCAL (prévia no Claude): dados.json + alterações guardadas neste aparelho.
    ========================================================= */
-const PINS_PADRAO = { gestor: "0000", financeiro: "1111" };
+/* PINs da prévia local (os mesmos do servidor), guardados só como hash */
+const PINS_HASH = {"master": "75d3a9e27194c5078e29b20a584344a13d91c8fab9ae47168d08dbf902744b39", "gestor": "5607e00591027e6a869fc8be2718518ba68c068ad0fae34dada61933cc69dbf4", "financeiro": "617dbf6786b80f6c3300030800ebf5feeb9e31c0a7bc2477e57a53f7c0cc9de0"};
+async function hashPin(t){
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("braga:"+t));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
 const MESES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const KEY_LOCAL = "braga_v4", KEY_LEGADO = "braga_v3";
 
@@ -484,7 +489,7 @@ async function executa(op){
     try{ await api("op", op); await recarrega(true); }
     catch(e){ alert("Não foi possível salvar: " + e.message); await recarrega(true); }
   } else {
-    if(op.tipo==="pin"){ LOCAL.pins = { ...pinsLocais(), [op.papel]: op.pin }; }
+    if(op.tipo==="pin"){ LOCAL.pinsHash = { ...(LOCAL.pinsHash||{}), [op.papel]: await hashPin(op.pin) }; }
     else if(op.tipo==="restaurar"){ restauraLocal(op.dados); }
     else aplicaOp(DB, op, papel());
     salvaLocal(); render();
@@ -528,8 +533,7 @@ function setSync(estado, msg){
 /* =========================================================
    MODO LOCAL (prévia no Claude)
    ========================================================= */
-function pinsLocais(){ return (LOCAL && LOCAL.pins) || PINS_PADRAO; }
-function salvaLocal(){ try{ localStorage.setItem(KEY_LOCAL, JSON.stringify({ db: DB, pins: LOCAL.pins||null })); }catch(e){} }
+function salvaLocal(){ try{ localStorage.setItem(KEY_LOCAL, JSON.stringify({ db: DB, pinsHash: LOCAL.pinsHash||null })); }catch(e){} }
 function montaDeBase(base, extra){
   /* Converte dados.json + alterações do app antigo (braga_v3) no formato atual */
   extra = { lancamentos:[], plano:[], fornecedores:[], excluidos:[], editados:{}, ...(extra||{}) };
@@ -549,16 +553,16 @@ function restauraLocal(b){
   if(b.formato==="braga-v4") DB = { ...DB, lancamentos:b.lancamentos||[],
     plano: DB.plano.filter(p=>p.base).concat((b.plano||[]).map(p=>({...p, base:false}))),
     fornecedores: DB.fornecedores.filter(f=>f.base).concat((b.fornecedores||[]).map(f=>({...f, base:false}))) };
-  else { DB = montaDeBase(BASE_LOCAL, b); if(b.pins) LOCAL.pins = b.pins; }
+  else { DB = montaDeBase(BASE_LOCAL, b); if(b.pinsHash) LOCAL.pinsHash = b.pinsHash; }
 }
 async function iniciaLocal(){
   const r = await fetch("dados.json"); BASE_LOCAL = await r.json();
   let salvo = null; try{ salvo = JSON.parse(localStorage.getItem(KEY_LOCAL)||"null"); }catch(e){}
-  if(salvo && salvo.db){ DB = salvo.db; LOCAL = { pins: salvo.pins||null }; }
+  if(salvo && salvo.db){ DB = salvo.db; LOCAL = { pinsHash: salvo.pinsHash||null }; }
   else {
     let legado = null; try{ legado = JSON.parse(localStorage.getItem(KEY_LEGADO)||"null"); }catch(e){}
     DB = montaDeBase(BASE_LOCAL, legado);
-    LOCAL = { pins: legado && legado.pins || null };
+    LOCAL = { pinsHash: null };
     salvaLocal();
   }
 }
@@ -590,8 +594,8 @@ async function entrar(){
       sessionStorage.setItem("braga_papel", j.papel);
       sessionStorage.setItem("braga_trocar", j.trocarPin ? "1" : "");
     } else {
-      const p = pinsLocais();
-      const pl = pin === p.gestor ? "gestor" : pin === p.financeiro ? "financeiro" : null;
+      const h = await hashPin(pin), tab = { ...PINS_HASH, ...((LOCAL && LOCAL.pinsHash) || {}) };
+      const pl = Object.keys(tab).find(k=> tab[k]===h) || null;
       if(!pl) throw new Error("PIN incorreto");
       sessionStorage.setItem("braga_papel", pl);
     }
@@ -1486,7 +1490,7 @@ function exportarExcel(){
 const fazBackup = ()=> baixar(`braga-backup-${hoje()}.json`, JSON.stringify({
   formato:"braga-v4", gerado: new Date().toISOString(),
   lancamentos: lancs(), plano: plano().filter(p=>!p.base), fornecedores: fornecedores().filter(f=>!f.base),
-  ...(SERVIDOR ? {} : { pins: LOCAL.pins||null })
+  ...(SERVIDOR ? {} : { pinsHash: LOCAL.pinsHash||null })
 }, null, 1), "application/json");
 $("btnBackup").onclick = fazBackup;
 $("mBackup").onclick = fazBackup;
