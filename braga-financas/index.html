@@ -6,9 +6,16 @@
 <meta name="description" content="Fluxo de caixa do Grupo Braga: receitas, despesas, plano de contas e análise. Desenvolvido pela Genoma Consultoria.">
 <meta name="theme-color" content="#0c1222">
 <meta name="robots" content="noindex, nofollow">
-<title>Grupo Braga · Fluxo de Caixa</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%235b6cff'/%3E%3Cstop%20offset='1'%20stop-color='%2316a34a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='url(%23g)'/%3E%3Ctext%20x='32'%20y='46'%20text-anchor='middle'%20font-family='Arial,sans-serif'%20font-weight='800'%20font-size='44'%20fill='%23ffffff'%3E%24%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%235b6cff'/%3E%3Cstop%20offset='1'%20stop-color='%2316a34a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='url(%23g)'/%3E%3Ctext%20x='32'%20y='46'%20text-anchor='middle'%20font-family='Arial,sans-serif'%20font-weight='800'%20font-size='44'%20fill='%23ffffff'%3E%24%3C/text%3E%3C/svg%3E">
+<title>Braga Financeiro · Fluxo de Caixa</title>
+<link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="application-name" content="Braga Financeiro">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Braga Financeiro">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
 <style>
   html.light{--bg:#f3f6fb;--bg2:#ffffff;--card:#ffffff;--line:#d5deec;--txt:#1b2438;--mut:#5b6785;--acc:#4f5fe6;--acc2:#4a5ae8;--ok:#16a34a;--bad:#dc2626}
@@ -27,6 +34,7 @@
   .hidden{display:none!important}
   .logo{width:52px;height:52px;border-radius:14px;flex:none;overflow:hidden}
   .logo svg{width:100%;height:100%;display:block}
+  .logo-app{width:88px;height:88px;border-radius:22px;box-shadow:0 8px 24px #0006}
 
   /* Assinatura Genoma */
   .genoma{display:inline-flex;align-items:center;gap:10px;color:var(--mut);font-size:11.5px;text-decoration:none}
@@ -178,27 +186,90 @@
     .actions input[type=search]{width:100%!important}
     .cad-grid{grid-template-columns:1fr!important}
   }
+  .anx{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+  .anx-cab{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .anx-cab small{color:var(--mut);font-size:11.5px}
+  .anx-lista{display:grid;gap:8px;margin-bottom:10px}
+  .anx-lista:empty{display:none}
+  .anx-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+  .anx-item .ic{width:36px;height:36px;border-radius:9px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;overflow:hidden}
+  .anx-item .ic img{width:100%;height:100%;object-fit:cover}
+  .anx-item .nm{flex:1;min-width:0}
+  .anx-item .nm b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .anx-item .nm small{color:var(--mut);font-size:11.5px}
+  .anx-item.pend{border-style:dashed}
+  .anx-item.env .nm small::after{content:" · enviando…";color:var(--acc2)}
+  .anx-item button{padding:6px 10px;font-size:12px}
+  .anx-drop{display:flex;align-items:center;gap:12px;border:1.5px dashed var(--line);border-radius:12px;padding:14px;cursor:pointer;color:var(--mut);transition:.15s}
+  .anx-drop:hover,.anx-drop:focus,.anx-drop.over{border-color:var(--acc);color:var(--txt);background:color-mix(in srgb,var(--acc) 8%,transparent);outline:none}
+  .anx-drop b{display:block;color:var(--txt)}
+  .anx-drop small{font-size:11.5px}
+  .anx-ic{width:38px;height:38px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+  .clip{border:none;background:none;padding:4px 6px;color:var(--mut);font-size:13px;border-radius:8px}
+  .clip.tem{color:var(--txt);background:var(--card)}
+  .clip:hover{color:var(--txt)}
+  .box-anx{width:min(860px,100%)}
+  .anx-vcab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .anx-vcab h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .anx-vcorpo{background:var(--bg);border-radius:12px;min-height:200px;display:flex;align-items:center;justify-content:center;overflow:auto;max-height:70vh}
+  .anx-vcorpo img{max-width:100%;max-height:70vh;display:block}
+  .anx-vcorpo iframe{width:100%;height:70vh;border:0;background:#fff}
+  .anx-vcorpo p{color:var(--mut);padding:30px;text-align:center;line-height:1.6}
+  .btn-link{display:inline-flex;align-items:center;padding:9px 16px;border-radius:10px;text-decoration:none}
+  .toast-acao{display:flex;align-items:center;gap:12px;border-color:var(--acc)}
+  .nf-btn{border:1px solid var(--line);background:none;border-radius:8px;padding:5px 9px;font-size:12px;color:var(--txt);white-space:nowrap}
+  .nf-btn:hover{border-color:var(--acc)}
+  .nf-btn.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok)}
+  .box-nf{width:min(620px,100%)}
+  .nf-cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}
+  .nf-passos{padding-left:20px;display:grid;gap:16px}
+  .nf-passos>li>b{display:inline-block;margin-bottom:8px}
+  .nf-passos>li::marker{color:var(--acc2);font-weight:700}
+  .nf-dados{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px 12px}
+  .nf-linha{display:grid;grid-template-columns:130px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+  .nf-linha span{color:var(--mut);font-size:12px}
+  .nf-linha b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nf-desc{display:flex;flex-direction:column;gap:5px;color:var(--mut);font-size:12px;margin-top:10px}
+  .nf-acoes-copia{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+  .nf-abrir{width:100%;justify-content:center;padding:12px}
+  .nf-reg{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+  .nf-reg label{display:flex;flex-direction:column;gap:5px;color:var(--mut);font-size:12px;flex:1;min-width:140px}
+  .nf-rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+  .nf-genoma{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:11.5px}
+  .nf-genoma img{height:28px;background:#fff;border-radius:6px;padding:3px 6px}
+  @media (max-width:560px){ .nf-linha{grid-template-columns:1fr auto} .nf-linha span{grid-column:1/-1;margin-bottom:-6px} }
+  .inst-ov{position:fixed;inset:0;background:#000a;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+  .inst-box{background:var(--card);border:1px solid var(--line);border-radius:18px;max-width:440px;width:100%;padding:22px}
+  .inst-top{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+  .inst-top img{width:64px;height:64px;border-radius:16px}
+  .inst-top b{display:block;font-size:17px}.inst-top small{color:var(--mut)}
+  .inst-box ol{padding-left:20px;display:grid;gap:8px;margin:6px 0 14px;line-height:1.45}
+  .inst-plat{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .inst-plat span{font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:3px 9px}
+  .inst-box button{width:100%}
+  .toast-inst{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card);border:1px solid var(--ok);padding:12px 18px;border-radius:12px;z-index:9999;max-width:90vw}
 </style>
 </head>
 <body>
 
 <!-- LOGIN -->
 <section id="login">
-  <div class="logo"><svg viewBox="0 0 64 64" role="img" aria-label="Logotipo Grupo Braga"><defs><linearGradient id="lgBraga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#16a34a"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lgBraga)"/><text x="32" y="46" text-anchor="middle" font-family="Inter,system-ui,Arial,sans-serif" font-weight="800" font-size="44" fill="#ffffff">$</text></svg></div>
-  <h2>Braga Finanças</h2>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lgBraga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#16a34a"/></linearGradient></defs></svg><img class="logo logo-app" src="assets/icons/icon-192.png" alt="Braga Financeiro">
+  <h2>Braga Financeiro</h2>
   <p>Digite seu PIN de acesso</p>
   <div class="dots" id="dots"></div>
   <div class="keypad" id="keypad"></div>
   <div id="pinErr"></div>
   <button id="loginBtn" class="btn-primary">Entrar</button>
   <button class="btnTema btn-ghost">Tema: escuro</button>
+  <button id="loginInstall" class="btn-ghost">⬇ Instalar no computador ou celular</button>
   <a class="genoma" href="https://genomaconsultoria.com/" target="_blank" rel="noopener"><span>Desenvolvido por</span><span class="chip"><img src="assets/logo-genoma-horizontal.webp" alt="Genoma Consultoria"></span></a>
 </section>
 
 <!-- APP -->
 <div id="app" class="hidden">
   <aside>
-    <div class="brand"><div class="logo"><svg viewBox="0 0 64 64" role="img" aria-label="Logotipo Grupo Braga"><rect width="64" height="64" rx="16" fill="url(#lgBraga)"/><text x="32" y="46" text-anchor="middle" font-family="Inter,system-ui,Arial,sans-serif" font-weight="800" font-size="44" fill="#ffffff">$</text></svg></div><div><b>Grupo Braga</b><small>Finanças · Fluxo de Caixa</small></div></div>
+    <div class="brand"><img class="logo" src="assets/icons/icon-192.png" alt="Braga Financeiro"><div><b>Braga Financeiro</b><small>Grupo Braga · Fluxo de Caixa</small></div></div>
     <nav class="menu" id="menu">
       <button data-view="painel" class="active">Painel</button>
       <button data-view="receitas">Receitas</button>
@@ -354,7 +425,61 @@
       <label>Status<select name="st"><option value="">Não informado</option><option value="pendente">Pendente</option><option value="pago">Pago / recebido</option></select></label>
       <label class="full">Descrição<textarea name="ds" rows="2" placeholder="Observação, nº do documento, etc."></textarea></label>
     </form>
+    <section class="anx" id="anxSec" aria-label="Comprovantes e anexos">
+      <div class="anx-cab"><b>📎 Comprovantes e anexos</b><small>PDF, foto, XML ou planilha · até 15 MB cada</small></div>
+      <div id="anxLista" class="anx-lista"></div>
+      <label class="anx-drop" id="anxDrop" tabindex="0">
+        <input type="file" id="anxInput" multiple accept="application/pdf,image/*,.heic,.xml,.txt,.ofx,.csv,.xls,.xlsx,.doc,.docx,.zip" hidden>
+        <span class="anx-ic">⬆</span>
+        <span><b>Anexar comprovante</b><small id="anxDica">Arraste o arquivo aqui, clique para escolher ou tire uma foto</small></span>
+      </label>
+    </section>
     <div class="form-actions"><button type="button" id="mCancel">Cancelar</button><button type="submit" form="formLanc" class="btn-primary">Salvar</button></div>
+  </div>
+</div>
+
+<!-- Emitir NFS-e (Emissor Genoma) -->
+<div class="modal" id="modalNfse">
+  <div class="box box-nf" role="dialog" aria-labelledby="nfTit">
+    <div class="nf-cab">
+      <div><h3 id="nfTit">Emitir NFS-e</h3><p class="hint" style="margin:2px 0 0">Nota fiscal de serviço desta receita, pelo Emissor de NFS-e da Genoma (padrão nacional)</p></div>
+      <button type="button" class="btn-sm" id="nfFechar" aria-label="Fechar">✕</button>
+    </div>
+    <ol class="nf-passos">
+      <li><b>Confira os dados da nota</b> e copie o que precisar
+        <div class="nf-dados">
+          <div class="nf-linha"><span>Tomador (cliente)</span><b id="nfTom"></b><button type="button" class="btn-sm" data-copia="nfTom">Copiar</button></div>
+          <div class="nf-linha"><span>Valor do serviço</span><b id="nfVal"></b><button type="button" class="btn-sm" data-copia="nfVal">Copiar</button></div>
+          <div class="nf-linha"><span>Competência</span><b id="nfComp"></b><button type="button" class="btn-sm" data-copia="nfComp">Copiar</button></div>
+          <label class="nf-desc">Descrição do serviço<textarea id="nfDesc" rows="3"></textarea></label>
+          <div class="nf-acoes-copia"><button type="button" class="btn-sm" data-copia="nfDesc">Copiar descrição</button><button type="button" class="btn-sm" id="nfCopiaTudo">Copiar tudo</button></div>
+        </div>
+      </li>
+      <li><b>Emita no Emissor de NFS-e</b> (abre em outra aba; entre com seu usuário do emissor)
+        <a class="btn-primary btn-link nf-abrir" id="nfAbrir" href="https://genoma-emissor-nfse.netlify.app/" target="_blank" rel="noopener">🧾 Abrir Emissor de NFS-e ↗</a>
+      </li>
+      <li><b>Depois de emitir</b>, registre o número e anexe o PDF ou XML da nota
+        <div class="nf-reg">
+          <label>Nº da NFS-e<input id="nfNum" inputmode="numeric" maxlength="40" placeholder="Ex.: 123"></label>
+          <button type="button" id="nfAnexar">📎 Anexar PDF/XML da nota</button>
+          <input type="file" id="nfArq" multiple accept="application/pdf,.xml,image/*" hidden>
+        </div>
+        <div id="nfAnexos" class="anx-lista"></div>
+      </li>
+    </ol>
+    <div class="nf-rodape">
+      <span class="nf-genoma">Emissor <img src="assets/logo-genoma-horizontal.webp" alt="Genoma Consultoria"></span>
+      <div class="form-actions" style="margin:0"><button type="button" id="nfCancel">Fechar</button><button type="button" id="nfSalvar" class="btn-primary">Salvar nº da nota</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Visualizador de anexo -->
+<div class="modal" id="modalAnexo">
+  <div class="box box-anx">
+    <div class="anx-vcab"><h3 id="vaNome">Anexo</h3><button type="button" class="btn-sm" id="vaFechar" aria-label="Fechar">✕</button></div>
+    <div id="vaCorpo" class="anx-vcorpo"></div>
+    <div class="form-actions"><a id="vaBaixar" class="btn-primary btn-link" download>Baixar arquivo</a></div>
   </div>
 </div>
 
@@ -406,7 +531,7 @@
 
 <script>
 /* =========================================================
-   Braga Finanças · Genoma Consultoria
+   Braga Financeiro · Genoma Consultoria
    Dois modos:
    - SERVIDOR (Hostinger): dados no MySQL, iguais em todos os aparelhos (api.php).
    - LOCAL (prévia no Claude): dados.json + alterações guardadas neste aparelho.
@@ -467,6 +592,8 @@ function aplicaOp(db, op, quem){
     case "addPlano": db.plano = db.plano.concat({...op.item, base:false}); reg("plano", "Nova conta: "+rotuloPlano(op.item)); break;
     case "rmPlano": db.plano = db.plano.filter(p=> p.base || p.id!==op.id); break;
     case "addForn": db.fornecedores = db.fornecedores.concat({...op.item, base:false}); reg("cadastro", "Novo cadastro: "+op.item.nome); break;
+    case "addAnexo": db.anexos = (db.anexos||[]).concat(op.anexo); reg("anexo", `Anexou "${op.anexo.nome}"`); break;
+    case "rmAnexo": { const a = (db.anexos||[]).find(x=>x.id===op.id); db.anexos = (db.anexos||[]).filter(x=>x.id!==op.id); if(a) reg("anexo", `Removeu o anexo "${a.nome}"`); break; }
     case "rmForn": db.fornecedores = db.fornecedores.filter(f=> f.base || f.id!==op.id); break;
   }
 }
@@ -492,6 +619,7 @@ async function executa(op){
     if(op.tipo==="pin"){ LOCAL.pinsHash = { ...(LOCAL.pinsHash||{}), [op.papel]: await hashPin(op.pin) }; }
     else if(op.tipo==="restaurar"){ restauraLocal(op.dados); }
     else aplicaOp(DB, op, papel());
+    if(op.tipo==="rmAnexo") idbAnexo("delete", op.id).catch(()=>{});
     salvaLocal(); render();
   }
 }
@@ -512,7 +640,7 @@ async function recarrega(forcar){
     const j = await api("estado" + (!forcar && DB ? "&rev="+DB.rev : ""));
     ultimaSync = new Date();
     if(!j.mesmo){
-      DB = { lancamentos:j.lancamentos, plano:j.plano, fornecedores:j.fornecedores, empresas:j.empresas, historico:j.historico, rev:j.rev, pinsPadrao:j.pinsPadrao };
+      DB = { lancamentos:j.lancamentos, plano:j.plano, fornecedores:j.fornecedores, empresas:j.empresas, historico:j.historico, rev:j.rev, pinsPadrao:j.pinsPadrao, anexos:j.anexos||[] };
       sessionStorage.setItem("braga_papel", j.papel);
       aplicaPapel();
       render();
@@ -718,7 +846,7 @@ function renderPainel(){
   const desp = f.filter(l=>l.t==="despesa").reduce((s,l)=>s+l.v,0);
   const ultimos = f.slice(0,8);
   const hist = (DB.historico||[]).slice(0,10);
-  const nomeAcao = { novo:"Novo", importacao:"Importação", edicao:"Edição", exclusao:"Exclusão", plano:"Plano de contas", cadastro:"Cadastro", acesso:"Acesso", backup:"Backup" };
+  const nomeAcao = { novo:"Novo", importacao:"Importação", edicao:"Edição", exclusao:"Exclusão", plano:"Plano de contas", cadastro:"Cadastro", acesso:"Acesso", backup:"Backup", anexo:"Comprovante", nfse:"NFS-e" };
   $("painelBody").innerHTML = `
     <div class="kpis">
       <div class="kpi in"><small>Receitas</small><strong>${fmt(rec)}</strong></div>
@@ -777,6 +905,7 @@ function renderLista(tipo, divId, buscaId, empId, stId, fvId){
   const total = lista.reduce((s,l)=>s+l.v,0);
   const cliente = tipo==="receita" ? "Cliente" : "Fornecedor";
   const podeExcluir = ehGestor();
+  const contaAnx = {}; (DB.anexos||[]).forEach(a=>{ contaAnx[a.lanc_id] = (contaAnx[a.lanc_id]||0) + 1; });
   $(divId).innerHTML = lista.length ? `
     <table><thead><tr><th>Data</th><th>${cliente}</th><th>Plano de contas</th><th>Empresa</th><th>Fixo / Variável</th><th>Status</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
     <tbody>${lista.slice(0,600).map(l=>`<tr>
@@ -785,7 +914,7 @@ function renderLista(tipo, divId, buscaId, empId, stId, fvId){
       <td><button class="pill-btn" data-st="${esc(l.id)}" title="Clique para mudar o status">${stPill(l.st,tipo)}</button></td>
       <td class="mut">${esc(l.ds||"")}</td>
       <td class="num ${tipo==='receita'?'pos':'neg'}">${tipo==='receita'?'+':'−'} ${fmt(l.v)}</td>
-      <td class="acoes"><button class="btn-sm" data-edit="${esc(l.id)}">Editar</button>${podeExcluir?` <button class="btn-sm" data-del="${esc(l.id)}">Excluir</button>`:''}</td></tr>`).join("")}</tbody>
+      <td class="acoes">${(n=>`<button class="clip${n?' tem':''}" data-anx="${esc(l.id)}" title="${n?n+' anexo(s): ver ou anexar':'Anexar comprovante'}" aria-label="${n?n+' anexos':'Anexar comprovante'}">📎${n?' '+n:''}</button>`)(contaAnx[l.id]||0)} ${tipo==="receita" ? (l.nf ? `<button class="nf-btn ok" data-nfse="${esc(l.id)}" title="NFS-e emitida: ver ou alterar">✓ NF ${esc(l.nf)}</button> ` : `<button class="nf-btn" data-nfse="${esc(l.id)}" title="Emitir a nota fiscal de serviço desta receita">🧾 Emitir NFS-e</button> `) : ""}<button class="btn-sm" data-edit="${esc(l.id)}">Editar</button>${podeExcluir?` <button class="btn-sm" data-del="${esc(l.id)}">Excluir</button>`:''}</td></tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="7">${lista.length} lançamento(s)${lista.length>600?' · mostrando os 600 mais recentes':''}</td><td class="num">${fmt(total)}</td><td></td></tr></tfoot></table>`
     : `<div class="empty">Nenhum lançamento encontrado</div>`;
 }
@@ -956,7 +1085,7 @@ document.querySelector('#formLanc [name=fornecedor]').addEventListener("change",
 document.addEventListener("click", e=>{
   const nv = e.target.closest("[data-new]");
   if(nv){
-    editandoId = null;
+    editandoId = null; anxPend = []; renderAnexosForm();
     $("formLanc").reset(); $("sugPlano").textContent = "";
     document.querySelector('#formLanc [name=data]').value = hoje();
     setTipo(nv.dataset.new);
@@ -972,8 +1101,24 @@ document.addEventListener("click", e=>{
   if(rf){ executa({ tipo:"rmForn", id: rf.dataset.rmForn }); return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ abreEdicao(ed.dataset.edit); return; }
+  const nfb = e.target.closest("[data-nfse]");
+  if(nfb){ abreNfse(nfb.dataset.nfse); return; }
+  const ax = e.target.closest("[data-anx]");
+  if(ax){ abreEdicao(ax.dataset.anx); setTimeout(()=>{ $("anxSec").scrollIntoView({behavior:"smooth", block:"center"}); $("anxDrop").focus({preventScroll:true}); }, 60); return; }
+  const va = e.target.closest("[data-ver-anx]");
+  if(va){ verAnexo(va.dataset.verAnx); return; }
+  const ra = e.target.closest("[data-rm-anx]");
+  if(ra){ const id = ra.dataset.rmAnx;
+    if(id.startsWith("pend")){ anxPend = anxPend.filter(p=>p.id!==id); renderAnexosForm(); return; }
+    const a = (DB.anexos||[]).find(x=>x.id===id);
+    if(a && confirm(`Remover o anexo "${a.nome}"?`)){ executa({ tipo:"rmAnexo", id }).then(renderAnexosForm); setTimeout(renderAnexosForm, 0); }
+    return; }
   const st = e.target.closest("[data-st]");
-  if(st){ const l = lancs().find(x=>x.id===st.dataset.st); if(l) executa({ tipo:"edit", id:l.id, patch:{ st: proxStatus(l.st) } }); return; }
+  if(st){ const l = lancs().find(x=>x.id===st.dataset.st); if(!l) return;
+    const novo = proxStatus(l.st);
+    executa({ tipo:"edit", id:l.id, patch:{ st: novo } });
+    if(novo==="pago" && !(DB.anexos||[]).some(a=>a.lanc_id===l.id)) avisoComprovante(l);
+    return; }
   const nd = e.target.closest("[data-node]");
   if(nd){ const k = nd.dataset.node; anAberto.has(k) ? anAberto.delete(k) : anAberto.add(k); renderAnalise(); return; }
   const an = e.target.closest("[data-an]");
@@ -985,7 +1130,10 @@ document.addEventListener("click", e=>{
   const imp = e.target.closest("[data-imp]");
   if(imp){ abreImportacao(imp.dataset.imp); return; }
 });
-$("mCancel").onclick = ()=> modal.classList.remove("on");
+$("mCancel").onclick = ()=>{
+  if(anxPend.length && !confirm("Os arquivos escolhidos ainda não foram salvos. Fechar mesmo assim?")) return;
+  anxPend = []; modal.classList.remove("on");
+};
 $("formLanc").onsubmit = e=>{
   e.preventDefault();
   const f = new FormData(e.target);
@@ -996,9 +1144,204 @@ $("formLanc").onsubmit = e=>{
     cc: cod||"", c: centro||"", co: conta||"", s: sub||"", ds: (f.get("ds")||"").trim(),
     fv: f.get("fv")||"", st: f.get("st")||"", v: Math.round(Number(f.get("valor"))*100)/100, e: f.get("empresa") };
   modal.classList.remove("on");
-  if(editandoId){ const id = editandoId; editandoId = null; executa({ tipo:"edit", id, patch: dados }); }
-  else executa({ tipo:"add", lancs:[{ id:novoId("x"), fit:"", origem:"manual", ...dados }] });
+  const fila = anxPend; anxPend = [];
+  if(editandoId){ const id = editandoId; editandoId = null; executa({ tipo:"edit", id, patch: dados }).then(()=> enviaAnexos(id, fila)); }
+  else { const id = novoId("x"); executa({ tipo:"add", lancs:[{ id, fit:"", origem:"manual", ...dados }] }).then(()=> enviaAnexos(id, fila)); }
 };
+
+/* =========================================================
+   ANEXOS (comprovantes): servidor = pasta protegida + MySQL;
+   prévia = IndexedDB do aparelho
+   ========================================================= */
+let anxPend = [];   // arquivos escolhidos, ainda não enviados: { id, arq, nome, tam }
+let anxEnviando = new Set();
+const ANX_MAX = 15*1024*1024;
+const ANX_EXT = /\.(pdf|jpe?g|png|webp|heic|heif|gif|xml|txt|ofx|csv|xlsx?|docx?|zip)$/i;
+function tamanhoTxt(n){ return n < 1024*1024 ? Math.max(1, Math.round(n/1024)) + " KB" : (n/1024/1024).toFixed(1).replace(".",",") + " MB"; }
+function iconeAnx(nome, mime){
+  const m = (mime||"") + " " + (nome||"").toLowerCase();
+  if(/pdf/.test(m)) return "📄"; if(/image|\.(jpe?g|png|webp|heic|gif)/.test(m)) return "🖼️";
+  if(/xml/.test(m)) return "🧾"; if(/sheet|excel|csv|\.xlsx?/.test(m)) return "📊"; return "📎";
+}
+function idb(){
+  return new Promise((ok, falha)=>{
+    const r = indexedDB.open("braga_anexos", 1);
+    r.onupgradeneeded = ()=> r.result.createObjectStore("arquivos");
+    r.onsuccess = ()=> ok(r.result); r.onerror = ()=> falha(r.error);
+  });
+}
+async function idbAnexo(acao, id, blob){
+  const db = await idb();
+  return new Promise((ok, falha)=>{
+    const tx = db.transaction("arquivos", acao==="get" ? "readonly" : "readwrite"), st = tx.objectStore("arquivos");
+    const r = acao==="get" ? st.get(id) : acao==="put" ? st.put(blob, id) : st.delete(id);
+    r.onsuccess = ()=> ok(r.result); r.onerror = ()=> falha(r.error);
+  });
+}
+/* Fotos grandes do celular são reduzidas (continuam legíveis) para enviar rápido */
+async function otimizaImagem(arq){
+  if(!/^image\/(jpeg|png|webp)$/.test(arq.type) || arq.size < 1.5*1024*1024) return arq;
+  try{
+    const bmp = await createImageBitmap(arq);
+    const k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width*k); c.height = Math.round(bmp.height*k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r=> c.toBlob(r, "image/jpeg", 0.85));
+    if(!blob || blob.size >= arq.size) return arq;
+    return new File([blob], arq.name.replace(/\.(png|webp|jpe?g)$/i, "") + ".jpg", { type:"image/jpeg" });
+  }catch(e){ return arq; }
+}
+function adicionaArquivos(lista){
+  const recusados = [];
+  [...lista].forEach(arq=>{
+    if(!ANX_EXT.test(arq.name) && !/^image\//.test(arq.type)) return recusados.push(`${arq.name}: tipo não aceito`);
+    if(arq.size > ANX_MAX) return recusados.push(`${arq.name}: maior que 15 MB`);
+    anxPend.push({ id: novoId("pend"), arq, nome: arq.name || "foto.jpg", tam: arq.size });
+  });
+  if(recusados.length) alert("Alguns arquivos não foram adicionados:\n" + recusados.join("\n"));
+  if(editandoId && anxPend.length){ const fila = anxPend; anxPend = []; enviaAnexos(editandoId, fila); }
+  renderAnexosForm();
+}
+function renderAnexosForm(){
+  const salvos = editandoId ? (DB.anexos||[]).filter(a=> a.lanc_id===editandoId) : [];
+  const linha = (id, nome, info, cls, podeVer)=> `<div class="anx-item ${cls}">
+    <span class="ic">${iconeAnx(nome)}</span>
+    <span class="nm"><b title="${esc(nome)}">${esc(nome)}</b><small>${esc(info)}</small></span>
+    ${podeVer ? `<button type="button" data-ver-anx="${esc(id)}">Ver</button>` : ""}
+    <button type="button" class="btn-ghost" data-rm-anx="${esc(id)}" aria-label="Remover ${esc(nome)}" title="Remover">✕</button></div>`;
+  $("anxLista").innerHTML =
+    salvos.map(a=> linha(a.id, a.nome, `${tamanhoTxt(a.tamanho)} · ${fmtQuando(a.criado_em)}${a.papel ? " · " + (NOME_PAPEL[a.papel]||a.papel) : ""}`, "", true)).join("") +
+    [...anxEnviando].map(n=> `<div class="anx-item env"><span class="ic">⏳</span><span class="nm"><b>${esc(n)}</b><small>Comprovante</small></span></div>`).join("") +
+    anxPend.map(p=> linha(p.id, p.nome, `${tamanhoTxt(p.tam)} · será anexado ao salvar`, "pend", false)).join("");
+  $("anxDica").textContent = editandoId ? "Arraste aqui, clique para escolher ou tire uma foto · envia na hora" : "Arraste aqui, clique para escolher ou tire uma foto · envia ao salvar";
+}
+async function enviaAnexos(lancId, fila){
+  if(!fila || !fila.length) return;
+  const erros = [];
+  for(const p of fila){
+    anxEnviando.add(p.nome); renderAnexosForm(); setSync("salvando");
+    try{
+      const arq = await otimizaImagem(p.arq);
+      if(SERVIDOR){
+        const fd = new FormData(); fd.append("arquivo", arq, arq.name || p.nome);
+        const r = await fetch("api.php?acao=anexar&lanc=" + encodeURIComponent(lancId), { method:"POST", headers:{ "X-Token": sessionStorage.getItem("braga_token")||"" }, body: fd });
+        let j = null; try{ j = await r.json(); }catch(e){}
+        if(r.status===401){ sair(true); throw new Error("Sessão expirada."); }
+        if(!r.ok || !j || !j.ok) throw new Error((j&&j.erro) || (r.status===413 ? "Arquivo grande demais." : "Falha ao enviar."));
+        DB.anexos = (DB.anexos||[]).concat(j.anexo);
+      } else {
+        const id = novoId("an");
+        await idbAnexo("put", id, arq);
+        aplicaOp(DB, { tipo:"addAnexo", anexo:{ id, lanc_id: lancId, nome: arq.name || p.nome, mime: arq.type || "", tamanho: arq.size, papel: papel(), criado_em: new Date().toISOString().slice(0,19).replace("T"," ") } }, papel());
+        salvaLocal();
+      }
+    }catch(e){ erros.push(`${p.nome}: ${e.message}`); }
+    anxEnviando.delete(p.nome);
+  }
+  if(SERVIDOR) await recarrega(true); else setSync("ok");
+  render(); renderAnexosForm(); if(nfId) renderNfAnexos();
+  if(erros.length) alert("Não foi possível anexar:\n" + erros.join("\n"));
+  else toastInstal(fila.length===1 ? "Comprovante anexado ✓" : `${fila.length} arquivos anexados ✓`);
+}
+/* =========================================================
+   NFS-e: integração com o Emissor de NFS-e da Genoma
+   ========================================================= */
+const EMISSOR_NFSE = "https://genoma-emissor-nfse.netlify.app/";
+let nfId = null;
+function abreNfse(id){
+  const l = lancs().find(x=>x.id===id); if(!l) return;
+  nfId = id;
+  const comp = l.d ? `${l.d.slice(5,7)}/${l.d.slice(0,4)}` : "";
+  $("nfTom").textContent = l.f || "—";
+  $("nfVal").textContent = l.v.toLocaleString("pt-BR", { minimumFractionDigits:2, maximumFractionDigits:2 });
+  $("nfComp").textContent = comp || "—";
+  const plano = rotuloPlano({cod:l.cc,centro:l.c,conta:l.co,sub:l.s}).replace(/^[\d.]+\s*·\s*/, "");
+  $("nfDesc").value = (l.ds || plano || "Prestação de serviços") + (comp ? ` - competência ${comp}` : "");
+  $("nfNum").value = l.nf || "";
+  $("nfTit").textContent = l.nf ? `NFS-e nº ${l.nf}` : "Emitir NFS-e";
+  $("nfSalvar").textContent = l.nf ? "Salvar alteração" : "Salvar nº da nota";
+  renderNfAnexos();
+  $("modalNfse").classList.add("on");
+}
+function renderNfAnexos(){
+  const lista = (DB.anexos||[]).filter(a=> a.lanc_id===nfId);
+  $("nfAnexos").innerHTML = lista.map(a=> `<div class="anx-item"><span class="ic">${iconeAnx(a.nome, a.mime)}</span>
+    <span class="nm"><b title="${esc(a.nome)}">${esc(a.nome)}</b><small>${tamanhoTxt(a.tamanho)} · ${fmtQuando(a.criado_em)}</small></span>
+    <button type="button" data-ver-anx="${esc(a.id)}">Ver</button></div>`).join("") +
+    [...anxEnviando].map(n=> `<div class="anx-item env"><span class="ic">⏳</span><span class="nm"><b>${esc(n)}</b><small>Nota fiscal</small></span></div>`).join("");
+}
+async function copia(txt, btn){
+  try{ await navigator.clipboard.writeText(txt); }
+  catch(e){ const t = document.createElement("textarea"); t.value = txt; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  if(btn){ const o = btn.textContent; btn.textContent = "Copiado ✓"; btn.disabled = true; setTimeout(()=>{ btn.textContent = o; btn.disabled = false; }, 1400); }
+}
+$("modalNfse").addEventListener("click", e=>{
+  const c = e.target.closest("[data-copia]");
+  if(c){ const el = $(c.dataset.copia); copia(el.value !== undefined && el.tagName==="TEXTAREA" ? el.value : el.textContent, c); return; }
+  if(e.target.id==="modalNfse") fechaNfse();
+});
+$("nfCopiaTudo").onclick = e=> copia(`Tomador: ${$("nfTom").textContent}\nValor: R$ ${$("nfVal").textContent}\nCompetência: ${$("nfComp").textContent}\nDescrição: ${$("nfDesc").value}`, e.target);
+$("nfAbrir").addEventListener("click", ()=>{ copia($("nfDesc").value); toastInstal("Descrição copiada: é só colar no emissor (Ctrl+V)."); });
+const fechaNfse = ()=>{ $("modalNfse").classList.remove("on"); nfId = null; };
+$("nfFechar").onclick = fechaNfse; $("nfCancel").onclick = fechaNfse;
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("modalNfse").classList.contains("on") && !$("modalAnexo").classList.contains("on")) fechaNfse(); });
+$("nfAnexar").onclick = ()=> $("nfArq").click();
+$("nfArq").onchange = async e=>{
+  const fs = [...e.target.files].filter(f=> f.size <= ANX_MAX); e.target.value = "";
+  if(!fs.length || !nfId) return;
+  const id = nfId;
+  const p = enviaAnexos(id, fs.map(f=>({ id: novoId("pend"), arq: f, nome: f.name, tam: f.size })));
+  renderNfAnexos(); await p; if(nfId===id) renderNfAnexos();
+};
+$("nfSalvar").onclick = ()=>{
+  const l = lancs().find(x=>x.id===nfId); if(!l) return fechaNfse();
+  const nf = $("nfNum").value.trim();
+  if(nf !== (l.nf||"")) executa({ tipo:"edit", id:l.id, patch:{ nf } });
+  if(nf) toastInstal(`NFS-e nº ${nf} registrada ✓`);
+  fechaNfse();
+};
+
+let vaURL = null;
+async function verAnexo(id){
+  const a = (DB.anexos||[]).find(x=>x.id===id); if(!a) return;
+  const m = $("modalAnexo"), corpo = $("vaCorpo");
+  $("vaNome").textContent = a.nome; corpo.innerHTML = `<p>Carregando…</p>`; $("vaBaixar").removeAttribute("href");
+  m.classList.add("on");
+  try{
+    let blob;
+    if(SERVIDOR){
+      const r = await fetch("api.php?acao=anexo&id=" + encodeURIComponent(id), { headers:{ "X-Token": sessionStorage.getItem("braga_token")||"" } });
+      if(!r.ok){ let j=null; try{ j = await r.json(); }catch(e){} throw new Error((j&&j.erro)||"Não foi possível abrir o arquivo."); }
+      blob = await r.blob();
+    } else {
+      blob = await idbAnexo("get", id);
+      if(!blob) throw new Error("Este arquivo não está neste aparelho.");
+    }
+    const tipo = a.mime || blob.type || "";
+    blob = new Blob([blob], { type: tipo });
+    if(vaURL) URL.revokeObjectURL(vaURL);
+    vaURL = URL.createObjectURL(blob);
+    $("vaBaixar").href = vaURL; $("vaBaixar").download = a.nome;
+    if(/^image\/(jpeg|png|webp|gif)/.test(tipo)) corpo.innerHTML = `<img src="${vaURL}" alt="${esc(a.nome)}">`;
+    else if(/pdf/.test(tipo) && !/iPhone|iPad|Android/.test(navigator.userAgent)) corpo.innerHTML = `<iframe src="${vaURL}" title="${esc(a.nome)}"></iframe>`;
+    else corpo.innerHTML = `<p>${iconeAnx(a.nome, tipo)}<br><b>${esc(a.nome)}</b><br>${tamanhoTxt(a.tamanho)}<br>Toque em <b>Baixar arquivo</b> para abrir.</p>`;
+  }catch(e){ corpo.innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+const fechaVisualizador = ()=>{ $("modalAnexo").classList.remove("on"); $("vaCorpo").innerHTML = ""; };
+$("vaFechar").onclick = fechaVisualizador;
+$("modalAnexo").addEventListener("click", e=>{ if(e.target.id==="modalAnexo") fechaVisualizador(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("modalAnexo").classList.contains("on")) fechaVisualizador(); });
+$("anxInput").onchange = e=>{ adicionaArquivos(e.target.files); e.target.value = ""; };
+$("anxDrop").addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); $("anxInput").click(); } });
+["dragenter","dragover"].forEach(ev=> $("anxDrop").addEventListener(ev, e=>{ e.preventDefault(); $("anxDrop").classList.add("over"); }));
+["dragleave","drop"].forEach(ev=> $("anxDrop").addEventListener(ev, e=>{ e.preventDefault(); $("anxDrop").classList.remove("over"); }));
+$("anxDrop").addEventListener("drop", e=> adicionaArquivos(e.dataTransfer.files));
+/* Colar (Ctrl+V) um print do comprovante com o lançamento aberto */
+document.addEventListener("paste", e=>{
+  if(!modal.classList.contains("on")) return;
+  const fs = [...(e.clipboardData?.files||[])]; if(!fs.length) return;
+  e.preventDefault(); adicionaArquivos(fs.map((f,i)=> new File([f], f.name && f.name!=="image.png" ? f.name : `print-${hoje()}-${i+1}.png`, { type: f.type })));
+});
 function abreEdicao(id){
   const l = lancs().find(x=>x.id===id); if(!l) return;
   editandoId = id;
@@ -1008,6 +1351,7 @@ function abreEdicao(id){
   f.plano.value = chavePlano({cod:l.cc,centro:l.c,conta:l.co,sub:l.s});
   f.empresa.value = l.e || ""; f.fv.value = l.fv || ""; f.st.value = l.st || ""; f.ds.value = l.ds || "";
   $("mTitulo").textContent = "Editar lançamento";
+  anxPend = []; renderAnexosForm();
   modal.classList.add("on");
 }
 
@@ -1513,8 +1857,49 @@ $("restoreFile").onchange = async e=>{
 };
 let deferred = null;
 window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferred = e; });
-const instalar = ()=>{ if(deferred){ deferred.prompt(); deferred=null; } else alert("Use o menu do navegador: Adicionar à tela inicial / Instalar app."); };
-["btnInstall","mInstall"].forEach(id=> $(id).onclick = instalar);
+window.addEventListener("appinstalled", ()=>{ deferred=null; toastInstal("Braga Financeiro instalado. Procure o ícone na tela inicial, no Dock ou no menu Iniciar."); });
+if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude|claudeusercontent/.test(location.hostname)) {
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+function avisoComprovante(l){
+  document.querySelectorAll(".toast-inst").forEach(x=>x.remove());
+  const d = document.createElement("div"); d.className = "toast-inst toast-acao";
+  d.innerHTML = `<span>Marcado como ${l.t==="receita"?"recebido":"pago"}. Quer anexar o comprovante?</span><button class="btn-primary btn-sm" data-anx="${esc(l.id)}">📎 Anexar</button>`;
+  d.querySelector("button").addEventListener("click", ()=> d.remove());
+  document.body.appendChild(d); setTimeout(()=>d.remove(), 8000);
+}
+function toastInstal(t){ const d=document.createElement("div"); d.className="toast-inst"; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),6000); }
+function guiaInstalacao(){
+  const ua=navigator.userAgent, iOS=/iPhone|iPad|iPod/.test(ua)||(ua.includes("Macintosh")&&navigator.maxTouchPoints>1);
+  const mac=/Macintosh/.test(ua)&&!iOS, android=/Android/.test(ua), edge=/Edg\//.test(ua);
+  const chrome=/Chrome\//.test(ua)&&!edge, safari=/Safari\//.test(ua)&&!/Chrome|Chromium|Edg\//.test(ua);
+  const ja = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  let passos;
+  if (ja) passos = ["O Braga Financeiro já está instalado e aberto como aplicativo neste aparelho."];
+  else if (iOS) passos = ["Abra este endereço no <b>Safari</b>.","Toque em <b>Compartilhar</b> (quadrado com seta para cima).","Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>."];
+  else if (mac && safari) passos = ["No Safari, abra o menu <b>Arquivo</b>.","Clique em <b>Adicionar ao Dock…</b> e depois em <b>Adicionar</b>.","O ícone do Braga Financeiro aparece no Dock e no Launchpad."];
+  else if (android) passos = ["Toque no menu <b>⋮</b> do Chrome.","Escolha <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).","Confirme em <b>Instalar</b>."];
+  else if (edge) passos = ["No Edge, clique no menu <b>…</b> (canto superior direito).","Vá em <b>Aplicativos</b> › <b>Instalar este site como um aplicativo</b>.","Confirme em <b>Instalar</b>. O app fica no menu Iniciar / Launchpad."];
+  else if (chrome) passos = ["No Chrome, clique no ícone de instalar na barra de endereço (monitor com seta), ou no menu <b>⋮</b>.","Escolha <b>Transmitir, salvar e compartilhar</b> › <b>Instalar página como app</b> (ou <b>Instalar Braga Financeiro</b>).","Confirme em <b>Instalar</b>. No Mac o app aparece no Launchpad e pode ficar no Dock; no Windows, no menu Iniciar."];
+  else passos = ["Use o <b>Google Chrome</b> ou <b>Microsoft Edge</b> (Windows/Mac) ou o <b>Safari</b> (Mac/iPhone) para instalar.","Abra este mesmo endereço nele e toque em <b>Instalar app</b> novamente."];
+  const ov=document.createElement("div"); ov.className="inst-ov";
+  ov.innerHTML=`<div class="inst-box" role="dialog" aria-label="Instalar Braga Financeiro">
+    <div class="inst-top"><img src="assets/icons/icon-192.png" alt=""><div><b>Instalar Braga Financeiro</b><small>Abre em janela própria, com ícone na tela inicial, no Dock ou no menu Iniciar.</small></div></div>
+    <ol>${passos.map(p=>`<li>${p}</li>`).join("")}</ol>
+    <div class="inst-plat"><span>Windows</span><span>Mac</span><span>iPhone/iPad</span><span>Android</span></div>
+    <button class="btn-primary">Entendi</button></div>`;
+  const fecha=()=>{ ov.remove(); document.removeEventListener("keydown",esc); };
+  const esc=e=>{ if(e.key==="Escape") fecha(); };
+  ov.onclick=e=>{ if(e.target===ov||e.target.tagName==="BUTTON") fecha(); };
+  document.addEventListener("keydown",esc);
+  document.body.appendChild(ov); ov.querySelector("button").focus();
+}
+const instalar = async ()=>{
+  if(deferred){ deferred.prompt(); const r = await deferred.userChoice.catch(()=>null); deferred=null; if(!r || r.outcome!=="accepted") guiaInstalacao(); }
+  else guiaInstalacao();
+};
+["btnInstall","mInstall","loginInstall"].forEach(id=> $(id).onclick = instalar);
+if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) ["btnInstall","mInstall","loginInstall"].forEach(id=> $(id).style.display="none");
 
 /* =========================================================
    TEMA

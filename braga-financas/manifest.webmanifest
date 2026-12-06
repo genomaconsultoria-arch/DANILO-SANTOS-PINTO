@@ -1,0 +1,20 @@
+{
+  "name": "Braga Financeiro · Fluxo de Caixa",
+  "short_name": "Braga Financeiro",
+  "description": "Fluxo de caixa do Grupo Braga. Desenvolvido pela Genoma Consultoria.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "lang": "pt-BR",
+  "background_color": "#0c1222",
+  "theme_color": "#0c1222",
+  "categories": ["finance", "business"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

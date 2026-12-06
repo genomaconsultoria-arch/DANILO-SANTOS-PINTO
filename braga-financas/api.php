@@ -17,7 +17,9 @@ const BLOQUEIO_MIN = 15;
 const PINS_PADRAO = ['gestor' => '0000', 'financeiro' => '1111'];
 const PAPEIS = ['master' => 'Master', 'gestor' => 'Gestor', 'financeiro' => 'Financeiro'];
 const PIN_RE = '/^[0-9#]{4,12}$/';
-const CAMPOS = ['d','t','fc','f','cc','c','co','s','ds','fv','st','v','e','fit','origem'];
+const ANEXO_MAX = 15 * 1024 * 1024;   /* 15 MB por arquivo */
+const ANEXO_EXT = ['pdf'=>1,'jpg'=>1,'jpeg'=>1,'png'=>1,'webp'=>1,'heic'=>1,'heif'=>1,'gif'=>1,'xml'=>1,'txt'=>1,'ofx'=>1,'csv'=>1,'xls'=>1,'xlsx'=>1,'doc'=>1,'docx'=>1,'zip'=>1];
+const CAMPOS = ['d','t','fc','f','cc','c','co','s','ds','fv','st','v','e','fit','origem','nf'];
 
 function resposta($dados, int $codigo = 200): void {
   http_response_code($codigo);
@@ -41,12 +43,19 @@ try {
 function prepara(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) PRIMARY KEY, v MEDIUMTEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $versao = $pdo->query("SELECT v FROM meta WHERE k='esquema'")->fetchColumn();
-  if ($versao === '1') return;
+  if ($versao === '2') return;
+  $pdo->exec("CREATE TABLE IF NOT EXISTS anexos (id VARCHAR(40) PRIMARY KEY, lanc_id VARCHAR(40) NOT NULL, nome VARCHAR(200) NOT NULL,
+    mime VARCHAR(100) NOT NULL, tamanho INT NOT NULL, arquivo VARCHAR(80) NOT NULL, papel VARCHAR(20) DEFAULT '',
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP, excluido TINYINT NOT NULL DEFAULT 0, INDEX (lanc_id), INDEX (excluido))
+    ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $temNf = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='lancamentos' AND COLUMN_NAME='nf'");
+  if ($pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='lancamentos'")->fetchColumn()
+      && !(int)$temNf->fetchColumn()) $pdo->exec("ALTER TABLE lancamentos ADD COLUMN nf VARCHAR(40) NOT NULL DEFAULT ''");
   $pdo->exec("CREATE TABLE IF NOT EXISTS lancamentos (
     id VARCHAR(40) PRIMARY KEY, d DATE NULL, t VARCHAR(10) NOT NULL, fc VARCHAR(40) DEFAULT '', f VARCHAR(200) DEFAULT '',
     cc VARCHAR(40) DEFAULT '', c VARCHAR(120) DEFAULT '', co VARCHAR(120) DEFAULT '', s VARCHAR(120) DEFAULT '',
     ds TEXT, fv VARCHAR(20) DEFAULT '', st VARCHAR(20) DEFAULT '', v DECIMAL(14,2) NOT NULL DEFAULT 0, e VARCHAR(60) DEFAULT '',
-    fit VARCHAR(160) DEFAULT '', origem VARCHAR(20) DEFAULT '', excluido TINYINT NOT NULL DEFAULT 0,
+    fit VARCHAR(160) DEFAULT '', origem VARCHAR(20) DEFAULT '', nf VARCHAR(40) NOT NULL DEFAULT '', excluido TINYINT NOT NULL DEFAULT 0,
     criado_em DATETIME DEFAULT CURRENT_TIMESTAMP, alterado_em DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX (d), INDEX (fit), INDEX (excluido)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $pdo->exec("CREATE TABLE IF NOT EXISTS plano (id VARCHAR(40) PRIMARY KEY, cod VARCHAR(40) DEFAULT '', centro VARCHAR(120) NOT NULL,
@@ -84,7 +93,7 @@ function prepara(PDO $pdo): void {
     $pdo->prepare("INSERT IGNORE INTO acessos (papel,pin_hash,padrao) VALUES (?,?,?)")->execute([$papel, password_hash((string)$pin, PASSWORD_DEFAULT), $padrao]);
   }
   $pdo->exec("INSERT IGNORE INTO meta (k,v) VALUES ('rev','1')");
-  $pdo->exec("REPLACE INTO meta (k,v) VALUES ('esquema','1')");
+  $pdo->exec("REPLACE INTO meta (k,v) VALUES ('esquema','2')");
   $pdo->commit();
 }
 prepara($pdo);
@@ -109,6 +118,7 @@ function limpaLanc(array $l): array {
     'st' => in_array($l['st'] ?? '', ['pago','pendente'], true) ? $l['st'] : '',
     'v' => round(abs((float)($l['v'] ?? 0)), 2), 'e' => texto($l['e'] ?? '', 60),
     'fit' => texto($l['fit'] ?? '', 160), 'origem' => texto($l['origem'] ?? '', 20),
+    'nf' => texto($l['nf'] ?? '', 40),   /* nº da NFS-e emitida (receitas) */
   ];
 }
 function moeda(float $v): string { return 'R$ ' . number_format($v, 2, ',', '.'); }
@@ -167,7 +177,7 @@ if ($acao === 'sair') {
 if ($acao === 'estado') {
   $r = rev($pdo);
   if (isset($_GET['rev']) && (int)$_GET['rev'] === $r) resposta(['ok' => true, 'mesmo' => true, 'rev' => $r]);
-  $sql = "SELECT id,d,t,fc,f,cc,c,co,s,ds,fv,st,v,e,fit,origem FROM lancamentos WHERE excluido=0" . ($gestor ? '' : " AND t='despesa'") . " ORDER BY d DESC, id";
+  $sql = "SELECT id,d,t,fc,f,cc,c,co,s,ds,fv,st,v,e,fit,origem,nf FROM lancamentos WHERE excluido=0" . ($gestor ? '' : " AND t='despesa'") . " ORDER BY d DESC, id";
   $lancs = $pdo->query($sql)->fetchAll();
   foreach ($lancs as &$l) { $l['v'] = (float)$l['v']; $l['d'] = $l['d'] ?: null; } unset($l);
   $plano = $pdo->query("SELECT id,cod,centro,conta,sub,base FROM plano ORDER BY base DESC, ordem, cod")->fetchAll();
@@ -176,10 +186,72 @@ if ($acao === 'estado') {
   foreach ($forn as &$f) $f['base'] = (bool)$f['base']; unset($f);
   $hist = $pdo->query("SELECT quando,papel,acao,detalhe FROM historico ORDER BY id DESC LIMIT 40")->fetchAll();
   $padroes = $pdo->query("SELECT papel FROM acessos WHERE padrao=1")->fetchAll(PDO::FETCH_COLUMN);
+  $anexos = $pdo->query("SELECT a.id,a.lanc_id,a.nome,a.mime,a.tamanho,a.papel,a.criado_em FROM anexos a JOIN lancamentos l ON l.id=a.lanc_id
+    WHERE a.excluido=0 AND l.excluido=0" . ($gestor ? '' : " AND l.t='despesa'") . " ORDER BY a.criado_em")->fetchAll();
+  foreach ($anexos as &$a) $a['tamanho'] = (int)$a['tamanho']; unset($a);
   resposta(['ok' => true, 'rev' => $r, 'papel' => $papel,
     'empresas' => json_decode((string)$pdo->query("SELECT v FROM meta WHERE k='empresas'")->fetchColumn(), true) ?: [],
     'lancamentos' => $lancs, 'plano' => $plano, 'fornecedores' => $forn,
-    'historico' => $gestor ? $hist : [], 'pinsPadrao' => $padroes]);
+    'historico' => $gestor ? $hist : [], 'pinsPadrao' => $padroes, 'anexos' => $anexos]);
+}
+
+/* ---------- Anexos (comprovantes, notas, boletos) ---------- */
+function pastaAnexos(): string {
+  $dir = __DIR__ . '/dados/anexos';
+  if (!is_dir($dir)) { @mkdir($dir, 0750, true); @file_put_contents($dir . '/.htaccess', "Require all denied\n"); }
+  return $dir;
+}
+function lancPermitido(PDO $pdo, string $id, bool $gestor): array {
+  $st = $pdo->prepare("SELECT t,v,f,ds FROM lancamentos WHERE id=? AND excluido=0"); $st->execute([$id]);
+  $l = $st->fetch();
+  if (!$l) erro('Esse lançamento não existe mais. Salve o lançamento e tente de novo.', 404);
+  if (!$gestor && $l['t'] !== 'despesa') erro('O acesso Financeiro só anexa arquivos em despesas.', 403);
+  return $l;
+}
+
+if ($acao === 'anexar') {
+  $lanc = $_GET['lanc'] ?? '';
+  if (!idValido($lanc)) erro('Lançamento inválido.');
+  $l = lancPermitido($pdo, $lanc, $gestor);
+  $f = $_FILES['arquivo'] ?? null;
+  if (!$f || !is_array($f) || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
+    $e = $f['error'] ?? 0;
+    erro(in_array($e, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'Arquivo grande demais (máx. 15 MB).' : 'Não recebemos o arquivo. Tente de novo.');
+  }
+  if ($f['size'] <= 0 || $f['size'] > ANEXO_MAX) erro('Arquivo grande demais (máx. 15 MB).');
+  $nome = texto(basename(str_replace('\\', '/', (string)$f['name'])), 200) ?: 'arquivo';
+  $ext = strtolower(pathinfo($nome, PATHINFO_EXTENSION));
+  if (!isset(ANEXO_EXT[$ext])) erro('Tipo de arquivo não aceito. Use PDF, foto (JPG/PNG/HEIC), XML, planilha ou documento.');
+  $mime = function_exists('mime_content_type') ? (string)@mime_content_type($f['tmp_name']) : '';
+  if ($mime === '' ) $mime = 'application/octet-stream';
+  if (preg_match('#(php|x-httpd|javascript|html|x-sh|x-executable)#i', $mime)) erro('Tipo de arquivo não aceito.');
+  $id = 'an' . bin2hex(random_bytes(8));
+  $arquivo = bin2hex(random_bytes(16)) . '.' . $ext;
+  if (!move_uploaded_file($f['tmp_name'], pastaAnexos() . '/' . $arquivo)) erro('Não foi possível guardar o arquivo no servidor.', 500);
+  $pdo->prepare("INSERT INTO anexos (id,lanc_id,nome,mime,tamanho,arquivo,papel) VALUES (?,?,?,?,?,?,?)")
+      ->execute([$id, $lanc, $nome, $mime, (int)$f['size'], $arquivo, $papel]);
+  registra($pdo, $papel, 'anexo', 'Anexou "' . $nome . '" · ' . moeda((float)$l['v']) . ' · ' . ($l['f'] ?: $l['ds']));
+  sobeRev($pdo);
+  resposta(['ok' => true, 'rev' => rev($pdo), 'anexo' => ['id' => $id, 'lanc_id' => $lanc, 'nome' => $nome, 'mime' => $mime,
+    'tamanho' => (int)$f['size'], 'papel' => $papel, 'criado_em' => date('Y-m-d H:i:s')]]);
+}
+
+if ($acao === 'anexo') {
+  $id = $_GET['id'] ?? '';
+  if (!idValido($id)) erro('Anexo inválido.');
+  $st = $pdo->prepare("SELECT * FROM anexos WHERE id=? AND excluido=0"); $st->execute([$id]);
+  $a = $st->fetch();
+  if (!$a) erro('Anexo não encontrado.', 404);
+  lancPermitido($pdo, $a['lanc_id'], $gestor);
+  $cam = pastaAnexos() . '/' . basename($a['arquivo']);
+  if (!is_file($cam)) erro('O arquivo não está mais no servidor.', 404);
+  header_remove('Content-Type');
+  header('Content-Type: ' . $a['mime']);
+  header('Content-Length: ' . filesize($cam));
+  header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($a['nome']));
+  header("Content-Security-Policy: default-src 'none'; sandbox");
+  readfile($cam);
+  exit;
 }
 
 if ($acao === 'op') {
@@ -191,7 +263,7 @@ if ($acao === 'op') {
       case 'add': {
         $lancs = is_array($op['lancs'] ?? null) ? $op['lancs'] : [];
         if (count($lancs) > 5000) throw new RuntimeException('Importação grande demais (máx. 5000 linhas).');
-        $ins = $pdo->prepare("INSERT INTO lancamentos (id,d,t,fc,f,cc,c,co,s,ds,fv,st,v,e,fit,origem) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+        $ins = $pdo->prepare("INSERT INTO lancamentos (id,d,t,fc,f,cc,c,co,s,ds,fv,st,v,e,fit,origem,nf) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
         $existeFit = $pdo->prepare("SELECT 1 FROM lancamentos WHERE fit=? AND fit<>'' AND excluido=0 LIMIT 1");
         $n = 0; $total = 0.0;
         foreach ($lancs as $l) {
@@ -200,7 +272,7 @@ if ($acao === 'op') {
           if (!$gestor && $x['t'] !== 'despesa') throw new RuntimeException('O acesso Financeiro só lança despesas.');
           if ($x['v'] <= 0) continue;
           if ($x['fit'] !== '') { $existeFit->execute([$x['fit']]); if ($existeFit->fetchColumn()) continue; }
-          $ins->execute([$l['id'], $x['d'], $x['t'], $x['fc'], $x['f'], $x['cc'], $x['c'], $x['co'], $x['s'], $x['ds'], $x['fv'], $x['st'], $x['v'], $x['e'], $x['fit'], $x['origem']]);
+          $ins->execute([$l['id'], $x['d'], $x['t'], $x['fc'], $x['f'], $x['cc'], $x['c'], $x['co'], $x['s'], $x['ds'], $x['fv'], $x['st'], $x['v'], $x['e'], $x['fit'], $x['origem'], $x['nf']]);
           $n++; $total += $x['v'];
         }
         if ($n === 1) { $x = limpaLanc($lancs[0]); registra($pdo, $papel, 'novo', ($x['t'] === 'receita' ? 'Receita ' : 'Despesa ') . moeda($x['v']) . ' · ' . ($x['f'] ?: $x['ds'])); }
@@ -220,7 +292,8 @@ if ($acao === 'op') {
         $vals[] = $id;
         $pdo->prepare("UPDATE lancamentos SET " . implode(',', $sets) . " WHERE id=?")->execute($vals);
         $so = array_keys((array)($op['patch'] ?? []));
-        registra($pdo, $papel, 'edicao', ($so === ['st'] ? 'Status → ' . ($novo['st'] ?: 'não informado') : 'Editou') . ' · ' . moeda($novo['v']) . ' · ' . ($novo['f'] ?: $novo['ds']));
+        if ($so === ['nf']) registra($pdo, $papel, 'nfse', ($novo['nf'] ? 'NFS-e nº ' . $novo['nf'] . ' registrada' : 'Nº da NFS-e removido') . ' · ' . moeda($novo['v']) . ' · ' . ($novo['f'] ?: $novo['ds']));
+        else registra($pdo, $papel, 'edicao', ($so === ['st'] ? 'Status → ' . ($novo['st'] ?: 'não informado') : 'Editou') . ' · ' . moeda($novo['v']) . ' · ' . ($novo['f'] ?: $novo['ds']));
         break;
       }
       case 'del': {
@@ -230,6 +303,17 @@ if ($acao === 'op') {
         $st = $pdo->prepare("SELECT t,v,f,ds FROM lancamentos WHERE id=?"); $st->execute([$id]); $l = $st->fetch();
         $pdo->prepare("UPDATE lancamentos SET excluido=1 WHERE id=?")->execute([$id]);
         if ($l) registra($pdo, $papel, 'exclusao', 'Excluiu ' . $l['t'] . ' ' . moeda((float)$l['v']) . ' · ' . ($l['f'] ?: $l['ds']));
+        break;
+      }
+      case 'rmAnexo': {
+        $id = $op['id'] ?? null;
+        if (!idValido($id)) throw new RuntimeException('Anexo inválido.');
+        $st = $pdo->prepare("SELECT a.nome, l.t FROM anexos a JOIN lancamentos l ON l.id=a.lanc_id WHERE a.id=?"); $st->execute([$id]);
+        $a = $st->fetch();
+        if (!$a) throw new RuntimeException('Anexo não encontrado.');
+        if (!$gestor && $a['t'] !== 'despesa') throw new RuntimeException('O acesso Financeiro só mexe em anexos de despesas.');
+        $pdo->prepare("UPDATE anexos SET excluido=1 WHERE id=?")->execute([$id]);
+        registra($pdo, $papel, 'anexo', 'Removeu o anexo "' . $a['nome'] . '"');
         break;
       }
       case 'addPlano': {
@@ -276,10 +360,10 @@ if ($acao === 'op') {
       case 'restaurar': {
         if (!$gestor) throw new RuntimeException('Só o Gestor pode restaurar backup.');
         $b = (array)($op['dados'] ?? []);
-        $insL = $pdo->prepare("REPLACE INTO lancamentos (id,d,t,fc,f,cc,c,co,s,ds,fv,st,v,e,fit,origem,excluido) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)");
+        $insL = $pdo->prepare("REPLACE INTO lancamentos (id,d,t,fc,f,cc,c,co,s,ds,fv,st,v,e,fit,origem,nf,excluido) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)");
         $grava = function (array $l) use ($insL) {
           $x = limpaLanc($l);
-          $insL->execute([$l['id'], $x['d'], $x['t'], $x['fc'], $x['f'], $x['cc'], $x['c'], $x['co'], $x['s'], $x['ds'], $x['fv'], $x['st'], $x['v'], $x['e'], $x['fit'], $x['origem']]);
+          $insL->execute([$l['id'], $x['d'], $x['t'], $x['fc'], $x['f'], $x['cc'], $x['c'], $x['co'], $x['s'], $x['ds'], $x['fv'], $x['st'], $x['v'], $x['e'], $x['fit'], $x['origem'], $x['nf']]);
         };
         if (($b['formato'] ?? '') === 'braga-v4') {
           /* Backup completo: substitui a base inteira */
