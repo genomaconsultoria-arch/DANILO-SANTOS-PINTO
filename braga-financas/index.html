@@ -219,6 +219,12 @@
   .toast-acao{display:flex;align-items:center;gap:12px;border-color:var(--acc)}
   .val-link{border:none;background:none;padding:2px 4px;margin:-2px -4px;color:inherit;font:inherit;border-radius:6px;text-decoration:underline dotted;text-underline-offset:3px}
   .val-link:hover{background:var(--card);color:var(--acc2)}
+  .grp-lista{display:grid;gap:8px}
+  .grp-item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;width:100%;padding:12px;border-radius:12px;background:var(--card)}
+  .grp-item:hover{border-color:var(--acc)}
+  .grp-item .dt{font-weight:600;font-variant-numeric:tabular-nums}
+  .grp-item small{display:block;color:var(--mut);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .grp-item .vl{font-weight:600;color:var(--bad);white-space:nowrap}
   .det-valor{font-size:26px;font-weight:700;margin:4px 0 14px}
   .det-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
   .det-grid div{min-width:0}.det-grid .full{grid-column:1/-1}
@@ -445,6 +451,14 @@
       </label>
     </section>
     <div class="form-actions"><button type="button" id="mCancel">Cancelar</button><button type="submit" form="formLanc" class="btn-primary">Salvar</button></div>
+  </div>
+</div>
+
+<!-- Lista de lançamentos de uma célula da análise -->
+<div class="modal" id="modalGrp">
+  <div class="box" role="dialog" aria-labelledby="grpTit">
+    <div class="nf-cab"><div><h3 id="grpTit"></h3><p class="hint" id="grpSub" style="margin:2px 0 0"></p></div><button type="button" class="btn-sm" id="grpFechar" aria-label="Fechar">✕</button></div>
+    <div id="grpLista" class="grp-lista"></div>
   </div>
 </div>
 
@@ -954,7 +968,11 @@ function montaArvoreAnalise(lista){
       no = no.kids.get(p); soma(no, l);
     });
     const m = mesDe(l.d);
-    no.kids.set(l.id, { nome: l.f||l.ds||"—", key:chave+"›"+l.id, leaf:true, lanc:l, total:l.v, m: m ? {[m]:l.v} : {}, kids:new Map() });
+    /* Lançamentos iguais (mesmo favorecido) ficam numa linha só, com os meses alinhados */
+    const nome = (l.f||l.ds||"—").trim(), gk = chave+"›§"+nome.toLowerCase();
+    if(!no.kids.has(gk)) no.kids.set(gk, { nome, key:gk, leaf:true, lancs:[], total:0, m:{}, kids:new Map() });
+    const g = no.kids.get(gk); g.lancs.push(l); g.total += l.v; if(m) g.m[m] = (g.m[m]||0) + l.v;
+    return;
   });
   return raiz;
 }
@@ -963,9 +981,11 @@ function linhasAnalise(no, depth, meses, out){
   const kids = [...no.kids.values()].sort((a,b)=> b.total-a.total);
   for(const k of kids){
     if(k.leaf){
-      const id = esc(k.lanc.id), nAnx = (DB.anexos||[]).filter(a=>a.lanc_id===k.lanc.id).length;
-      const cel = meses.map(m=>`<td class="num">${k.m[m]?`<button class="val-link" data-ver="${id}" title="Abrir o lançamento">${fmt(k.m[m])}</button>`:"—"}</td>`).join("");
-      out.push(`<tr class="lanc-row"><td style="padding-left:${12+depth*18}px"><span class="mut">↳</span> <button class="link" data-ver="${id}">${esc(k.nome)}</button> ${stPill(k.lanc.st,"despesa")}${nAnx?` <span class="mut" title="${nAnx} anexo(s)">📎${nAnx}</span>`:""}</td>${cel}<td class="num neg"><button class="val-link" data-ver="${id}" title="Abrir o lançamento">${fmt(k.total)}</button></td></tr>`);
+      ANL_GRUPOS.set(k.key, k);
+      const gk = esc(k.key), ids = new Set(k.lancs.map(l=>l.id));
+      const nAnx = (DB.anexos||[]).filter(a=> ids.has(a.lanc_id)).length;
+      const cel = meses.map(m=>`<td class="num">${k.m[m]?`<button class="val-link" data-grp="${gk}" data-mes="${m}" title="Ver lançamento">${fmt(k.m[m])}</button>`:'<span class="mut">—</span>'}</td>`).join("");
+      out.push(`<tr class="lanc-row"><td style="padding-left:${12+depth*18}px"><span class="mut">↳</span> ${esc(k.nome)}${k.lancs.length>1?` <span class="mut">(${k.lancs.length})</span>`:""}${nAnx?` <span class="mut" title="${nAnx} anexo(s)">📎</span>`:""}</td>${cel}<td class="num neg"><button class="val-link" data-grp="${gk}" data-mes="" title="Ver todos os lançamentos">${fmt(k.total)}</button></td></tr>`);
       continue;
     }
     const celulas = meses.map(m=>`<td class="num">${k.m[m]?fmt(k.m[m]):"—"}</td>`).join("");
@@ -975,7 +995,9 @@ function linhasAnalise(no, depth, meses, out){
   }
 }
 function filtraAnalise(){ return filtra("despesa", { fv: $("fvA").value, st: $("stA").value }); }
+const ANL_GRUPOS = new Map();
 function renderAnalise(){
+  ANL_GRUPOS.clear();
   const lista = filtraAnalise();
   const meses = [...new Set(lista.map(l=>mesDe(l.d)).filter(Boolean))].sort();
   const raiz = montaArvoreAnalise(lista);
@@ -984,7 +1006,7 @@ function renderAnalise(){
     <table class="sticky"><thead><tr><th>Centro › Conta › Sub-conta › Lançamento</th>${meses.map(m=>`<th class="num">${MESES[Number(m.slice(5,7))-1]}/${m.slice(2,4)}</th>`).join("")}<th class="num">Total</th></tr></thead>
     <tbody>${out.join("")}</tbody>
     <tfoot><tr><td>Total geral</td>${meses.map(m=>`<td class="num">${fmt(raiz.m[m]||0)}</td>`).join("")}<td class="num">${fmt(raiz.total)}</td></tr></tfoot></table>
-    <p class="note">Toque em uma linha para abrir o nível. Toque no valor de um lançamento para ver data, anexos, NF e demais detalhes. Lançamentos sem data entram no total, mas não nas colunas de mês.</p>`
+    <p class="note">Toque em uma linha para abrir o nível. Lançamentos do mesmo favorecido ficam numa linha só; toque no valor do mês para ver data, anexos, NF e demais detalhes. Lançamentos sem data entram no total, mas não nas colunas de mês.</p>`
     : `<div class="empty">Nenhuma despesa com esses filtros</div>`;
 }
 
@@ -1124,6 +1146,8 @@ document.addEventListener("click", e=>{
   if(rf){ executa({ tipo:"rmForn", id: rf.dataset.rmForn }); return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ abreEdicao(ed.dataset.edit); return; }
+  const gr = e.target.closest("[data-grp]");
+  if(gr){ abreGrupo(gr.dataset.grp, gr.dataset.mes); return; }
   const vr = e.target.closest("[data-ver]");
   if(vr){ abreDetalhe(vr.dataset.ver); return; }
   const nfb = e.target.closest("[data-nfse]");
@@ -1327,7 +1351,25 @@ $("nfSalvar").onclick = ()=>{
 };
 
 /* Detalhe (somente leitura) de um lançamento: data, plano, status, NF, anexos… */
-let detId = null;
+let detId = null, grpVolta = null;
+function abreGrupo(chave, mes){
+  const g = ANL_GRUPOS.get(chave); if(!g) return;
+  const lista = g.lancs.filter(l=> !mes || mesDe(l.d)===mes).sort((a,b)=> String(a.d||"").localeCompare(String(b.d||"")));
+  if(lista.length===1){ grpVolta = null; return abreDetalhe(lista[0].id); }
+  grpVolta = { chave, mes };
+  $("grpTit").textContent = g.nome;
+  $("grpSub").textContent = `${lista.length} lançamentos${mes ? " em " + MESES[Number(mes.slice(5,7))-1] + "/" + mes.slice(0,4) : ""} · ${fmt(lista.reduce((s,l)=>s+l.v,0))}`;
+  $("grpLista").innerHTML = lista.map(l=>{
+    const n = (DB.anexos||[]).filter(a=>a.lanc_id===l.id).length;
+    return `<button type="button" class="grp-item" data-ver="${esc(l.id)}"><span class="dt">${fmtData(l.d)||"Sem data"}</span>
+      <span>${stPill(l.st, l.t)}${n?` <span class="mut">📎 ${n}</span>`:""}${l.nf?` <span class="mut">NF ${esc(l.nf)}</span>`:""}<small>${esc([l.e, l.ds].filter(Boolean).join(" · ")||"—")}</small></span>
+      <span class="vl">${fmt(l.v)}</span></button>`;
+  }).join("");
+  $("modalGrp").classList.add("on");
+}
+const fechaGrp = ()=>{ $("modalGrp").classList.remove("on"); };
+$("grpFechar").onclick = ()=>{ grpVolta = null; fechaGrp(); };
+$("modalGrp").addEventListener("click", e=>{ if(e.target.id==="modalGrp"){ grpVolta = null; fechaGrp(); } else if(e.target.closest("[data-ver]")) fechaGrp(); });
 function abreDetalhe(id){
   const l = lancs().find(x=>x.id===id); if(!l) return;
   detId = id;
@@ -1354,10 +1396,15 @@ function renderDetAnexos(){
     <span class="nm"><b title="${esc(a.nome)}">${esc(a.nome)}</b><small>${tamanhoTxt(a.tamanho)} · ${fmtQuando(a.criado_em)}</small></span>
     <button type="button" data-ver-anx="${esc(a.id)}">Ver</button></div>`).join("") : `<div class="vazio">Nenhum anexo neste lançamento</div>`;
 }
-const fechaDet = ()=>{ $("modalDet").classList.remove("on"); detId = null; };
-$("detFechar").onclick = fechaDet;
-$("modalDet").addEventListener("click", e=>{ if(e.target.id==="modalDet") fechaDet(); });
-document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("modalDet").classList.contains("on") && !$("modalAnexo").classList.contains("on")) fechaDet(); });
+const fechaDet = (voltar)=>{ $("modalDet").classList.remove("on"); detId = null;
+  if(voltar===true && grpVolta){ const g = grpVolta; abreGrupo(g.chave, g.mes); } else grpVolta = null; };
+$("detFechar").onclick = ()=> fechaDet(true);
+$("modalDet").addEventListener("click", e=>{ if(e.target.id==="modalDet") fechaDet(true); });
+document.addEventListener("keydown", e=>{
+  if(e.key!=="Escape" || $("modalAnexo").classList.contains("on")) return;
+  if($("modalDet").classList.contains("on")) fechaDet(true);
+  else if($("modalGrp").classList.contains("on")){ grpVolta = null; fechaGrp(); }
+});
 $("detEditar").onclick = ()=>{ const id = detId; fechaDet(); abreEdicao(id); };
 $("detAnexar").onclick = ()=>{ const id = detId; fechaDet(); abreEdicao(id); setTimeout(()=>{ $("anxSec").scrollIntoView({behavior:"smooth", block:"center"}); $("anxInput").click(); }, 80); };
 $("detNf").onclick = ()=>{ const id = detId; fechaDet(); abreNfse(id); };
