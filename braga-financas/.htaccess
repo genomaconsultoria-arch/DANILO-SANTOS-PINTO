@@ -1,0 +1,10 @@
+Options -Indexes
+DirectoryIndex index.html
+<Files "dados.json">
+  Require all denied
+</Files>
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "same-origin"
+</IfModule>
+AddType text/javascript .mjs
