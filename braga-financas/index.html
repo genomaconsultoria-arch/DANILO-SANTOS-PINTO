@@ -246,6 +246,9 @@
     .box{max-height:calc(100vh - 16px)}
     #mbar{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
   }
+  details.ign{margin-top:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+  details.ign summary{cursor:pointer;color:var(--warn);font-weight:600}
+  details.ign table{margin-top:8px;font-size:12px}
   .anx{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
   .anx-cab{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .anx-cab small{color:var(--mut);font-size:11.5px}
@@ -1590,6 +1593,7 @@ function msgImp(txt, erro){ $("impMsg").textContent = txt||""; $("impMsg").class
 async function lerArquivos(arquivos){
   if(!arquivos.length) return;
   msgImp(`Lendo ${arquivos.length} arquivo(s)…`);
+  impIgnorados = [];
   const linhas = [], erros = [], origens = new Set();
   for(const arq of arquivos){
     const nome = arq.name.toLowerCase();
@@ -1602,7 +1606,7 @@ async function lerArquivos(arquivos){
       else if(nome.endsWith(".pdf")){ r = await lerPDF(arq); origens.add("pdf"); }
       else if(arq.type.startsWith("image/")){ r = interpretaCodigo(await lerQRImagem(arq)); origens.add("qrcode"); }
       else throw new Error("formato não reconhecido");
-      if(!r.length) throw new Error("nenhum lançamento encontrado");
+      if(!r.length) throw new Error("nenhum lançamento encontrado" + (impIgnorados.length ? ` (${impIgnorados.length} linha(s) ignorada(s): ${impIgnorados[0].motivo}…)` : ""));
       linhas.push(...r);
     }catch(e){ erros.push(`${arq.name}: ${e.message}`); }
   }
@@ -1633,6 +1637,16 @@ function preparaPendentes(linhas, origem){
   irPara("importar");
   mostraConferencia();
 }
+/* Conferência grande: cada select do plano começa só com a opção escolhida e carrega a lista completa ao ser tocado */
+function opcaoPlanoUnica(l){
+  const k = chavePlano({cod:l.cc,centro:l.c,conta:l.co,sub:l.s});
+  return k && l.c ? `<option value="${esc(k)}" selected>${esc(rotuloPlano({cod:l.cc,centro:l.c,conta:l.co,sub:l.s}))}</option>` : `<option value="">— Sem classificação —</option>`;
+}
+["mousedown","focusin","touchstart"].forEach(ev=> document.addEventListener(ev, e=>{
+  const sel = e.target.closest && e.target.closest("select[data-lazy]");
+  if(!sel) return;
+  sel.removeAttribute("data-lazy"); sel.innerHTML = opcoesPlano(sel.value);
+}, { passive:true, capture:true }));
 function mostraConferencia(){
   $("conferencia").classList.remove("hidden");
   opcoesEmpresa($("confEmp"), false);
@@ -1645,7 +1659,7 @@ function mostraConferencia(){
     <td><select class="w-tipo" data-ci="${i}" data-ck="t"><option value="despesa" ${l.t==="despesa"?"selected":""}>Despesa</option>${g?`<option value="receita" ${l.t==="receita"?"selected":""}>Receita</option>`:""}</select></td>
     <td><input class="w-data" type="date" data-ci="${i}" data-ck="d" value="${esc(l.d||"")}"></td>
     <td><input class="w-forn" list="listaForn" data-ci="${i}" data-ck="f" value="${esc(l.f)}"></td>
-    <td><select class="w-plano" data-ci="${i}" data-ck="plano">${opcoesPlano(chavePlano({cod:l.cc,centro:l.c,conta:l.co,sub:l.s}))}</select>${l._sug?`<div class="sugestao">sugerido pelo histórico</div>`:""}</td>
+    <td><select class="w-plano" data-ci="${i}" data-ck="plano" data-lazy="1">${opcaoPlanoUnica(l)}</select>${l._sug?`<div class="sugestao">sugerido pelo histórico</div>`:""}</td>
     <td><select class="w-emp" data-ci="${i}" data-ck="e">${empresas().map(e=>`<option ${e===l.e?"selected":""}>${esc(e)}</option>`).join("")}</select></td>
     <td><select class="w-st" data-ci="${i}" data-ck="st"><option value="" ${!l.st?"selected":""}>Não informado</option><option value="pendente" ${l.st==="pendente"?"selected":""}>Pendente</option><option value="pago" ${l.st==="pago"?"selected":""}>Pago / recebido</option></select></td>
     <td><input class="w-ds" data-ci="${i}" data-ck="ds" value="${esc(l.ds)}"></td>
@@ -1657,7 +1671,13 @@ function mostraConferencia(){
 function atualizaNotaConf(){
   const sel = pendentes.filter(p=>p._ok);
   const rec = sel.filter(p=>p.t==="receita").reduce((s,p)=>s+p.v,0), desp = sel.filter(p=>p.t==="despesa").reduce((s,p)=>s+p.v,0);
-  $("confNota").innerHTML = `${pendentes.length} linha(s) lida(s) · <b>${sel.length} marcada(s) para importar</b>${rec?` · receitas ${fmt(rec)}`:""}${desp?` · despesas ${fmt(desp)}`:""}. Linhas desmarcadas não entram. Confira o plano de contas antes de confirmar.`;
+  const dup = pendentes.filter(p=> /duplic|Já/.test(p._aviso||"")).length;
+  $("confNota").innerHTML = `${pendentes.length} linha(s) lida(s) · <b>${sel.length} marcada(s) para importar</b>${rec?` · receitas ${fmt(rec)}`:""}${desp?` · despesas ${fmt(desp)}`:""}.`
+    + (dup ? ` ${dup} já existem na base e vieram desmarcadas (para não duplicar).` : "")
+    + ` Linhas desmarcadas não entram. Confira o plano de contas antes de confirmar.`
+    + (impIgnorados.length ? `<details class="ign" open><summary>${impIgnorados.length} linha(s) da planilha ignorada(s)${impIgnorados.length>50?" · mostrando as 50 primeiras":""}</summary>
+      <table><thead><tr><th>Linha</th><th>Conteúdo</th><th>Motivo</th></tr></thead><tbody>${impIgnorados.slice(0,50).map(x=>
+      `<tr><td>${x.linha}</td><td>${esc(x.resumo)}</td><td><span class="pill bad">${esc(x.motivo)}</span></td></tr>`).join("")}</tbody></table></details>` : "");
   $("confOk").disabled = !sel.length;
 }
 $("tabConf").addEventListener("change", e=>{
@@ -1689,42 +1709,65 @@ $("confOk").onclick = async ()=>{
 
 /* ---------- Números e datas ---------- */
 function parseValor(txt){
-  let t = String(txt??"").trim().replace(/R\$\s*/i,"").replace(/\s/g,"");
+  if(typeof txt === "number") return txt;
+  let t = String(txt??"").trim().replace(/R\$\s*/i,"").replace(/[\s\u00a0]/g,"");
   if(!t) return NaN;
   const neg = /^-|-$|^\(.*\)$/.test(t); t = t.replace(/[()\-]/g,"");
   if(t.includes(",")) t = t.replace(/\./g,"").replace(",",".");
   const n = Number(t);
   return neg ? -n : n;
 }
-function dataBR(s){
-  if(!s) return null;
-  s = String(s).trim();
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = s.match(/^(\d{2})\/(\d{2})\/(\d{2,4})/); if(m){ const a = m[3].length===2 ? "20"+m[3] : m[3]; return `${a}-${m[2]}-${m[1]}`; }
-  return null;
+/* Datas aceitas: dd/mm/aaaa, d/m/aaaa, dd/mm/aa, aaaa-mm-dd (com ou sem hora) e número serial do Excel */
+function normalizaData(v){
+  if(v===null || v===undefined || v==="") return "";
+  const valida = (a, m, d)=>{ const dt = new Date(Date.UTC(a, m-1, d)); return dt.getUTCFullYear()===a && dt.getUTCMonth()===m-1 && dt.getUTCDate()===d
+    ? `${a}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}` : ""; };
+  if(v instanceof Date) return isNaN(v) ? "" : valida(v.getFullYear(), v.getMonth()+1, v.getDate());
+  if(typeof v === "number" || /^\d{5}(\.\d+)?$/.test(String(v).trim())){
+    const n = Math.floor(Number(v)); if(n < 20000 || n > 80000) return "";   /* serial do Excel: 1954 a 2119 */
+    const dt = new Date(Date.UTC(1899, 11, 30) + n*86400000);
+    return valida(dt.getUTCFullYear(), dt.getUTCMonth()+1, dt.getUTCDate());
+  }
+  const t = String(v).trim().split(/[\sT]/)[0];
+  let m;
+  if((m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) return valida(+m[1], +m[2], +m[3]);
+  if((m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/))) return valida(m[3].length===2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  return "";
 }
+function dataBR(s){ return normalizaData(s) || null; }
 
 /* ---------- Planilha (CSV e Excel) ---------- */
+let impIgnorados = [];   /* linhas da planilha que não entraram, com o motivo (mostradas na conferência) */
 function lerPlanilha(linhas, sep){
-  const cab = linhas[0].split(sep).map(h=>h.trim().replace(/^"|"$/g,"").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,""));
-  const ix = n => cab.findIndex(h=>h===n);
+  /* CSV no layout da planilha: converte para células e usa o mesmo leitor do Excel */
+  return lerPlanilhaCelulas(linhas.map(ln=> dividirCSV(ln, sep)), 1);
+}
+function lerPlanilhaCelulas(rows, linhaCab){
+  const chave = h => String(h??"").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g,"");
+  const cab = rows[0].map(chave);
+  const ix = n => cab.findIndex(h=> h===chave(n));
   const iD=ix("DATA"), iC1=ix("COD. 1"), iF=ix("FORNECEDOR/CLIENTE"), iC2=ix("COD.2"), iCC=ix("C.CUSTO / C.RECEITAS"),
         iCo=ix("CONTA"), iS=ix("SUB-CONTA"), iDs=ix("DESCRICAO"), iFV=ix("F/V"), iCD=ix("C/D"), iV=ix("VALOR"), iE=ix("EMPRESA");
+  if(iD<0 || iV<0) throw new Error("não achei as colunas DATA e VALOR no cabeçalho");
+  const txt = v => v===null || v===undefined ? "" : String(v).trim();
   const out = [];
-  for(const ln of linhas.slice(1)){
-    const c = dividirCSV(ln, sep);
-    if(!c.some(x=>x)) continue;
-    const data = dataBR(c[iD]);
+  rows.slice(1).forEach((c, k)=>{
+    if(!c.some(x=> txt(x)!=="")) return;                      /* linha totalmente vazia: não conta como ignorada */
+    const nLinha = linhaCab + 1 + k;
+    const data = normalizaData(c[iD]);
     const valor = parseValor(c[iV]);
-    if(!data || !valor || isNaN(valor)) continue;
-    const cd = (c[iCD]||"").toUpperCase();
-    const cod2 = c[iC2]||"";
+    const resumo = [txt(c[iD]) || "sem data", txt(c[iF]), txt(c[iV])].filter(Boolean).join(" · ");
+    if(!data){ impIgnorados.push({ linha:nLinha, resumo, motivo: txt(c[iD]) ? `data inválida ("${txt(c[iD])}")` : "sem data" }); return; }
+    if(isNaN(valor) || !valor){ impIgnorados.push({ linha:nLinha, resumo, motivo: txt(c[iV]) ? `valor inválido ("${txt(c[iV])}")` : "sem valor" }); return; }
+    const cd = chave(c[iCD]);
+    const cod2 = txt(c[iC2]);
     const pl = plano().find(p=>p.cod===cod2) || null;
-    const fv = (c[iFV]||"").toLowerCase().startsWith("v") ? "Variável" : (c[iFV]||"").toLowerCase().startsWith("f") ? "Fixo" : "";
-    out.push({ d:data, t: cd.startsWith("CR") ? "receita" : "despesa", fc: c[iC1]||"", f: c[iF]||"", cc: cod2,
-      c: c[iCC]||(pl?pl.centro:""), co: c[iCo]||(pl?pl.conta:"")||"", s: c[iS]||(pl?pl.sub:"")||"",
-      ds: c[iDs]||"", fv, v: Math.abs(valor), e: c[iE]||empresas()[0], origem:"planilha" });
-  }
+    const fvt = txt(c[iFV]).toLowerCase();
+    out.push({ d:data, t: cd.startsWith("CR") || cd.startsWith("REC") ? "receita" : "despesa", fc: txt(c[iC1]), f: txt(c[iF]), cc: cod2,
+      c: txt(c[iCC])||(pl?pl.centro:""), co: txt(c[iCo])||(pl?pl.conta:"")||"", s: txt(c[iS])||(pl?pl.sub:"")||"",
+      ds: txt(c[iDs]), fv: fvt.startsWith("v") ? "Variável" : fvt.startsWith("f") ? "Fixo" : "", v: Math.abs(valor),
+      e: txt(c[iE])||empresas()[0], origem:"planilha" });
+  });
   return out;
 }
 function dividirCSV(ln, sep){
@@ -1777,16 +1820,31 @@ async function lerExcel(arq){
   /* Usa a cópia hospedada junto com o app; na prévia do Claude, a do CDN */
   const XLSX = await carregaScript("vendor/xlsx.full.min.js", "XLSX")
     .catch(()=> carregaScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", "XLSX"));
-  const wb = XLSX.read(await arq.arrayBuffer(), { type:"array", cellDates:true });
-  /* Prefere a aba "Receitas x Despesas"; senão a primeira que tiver Data e Valor */
+  const buf = await arq.arrayBuffer();
+  /* Abre só as abas necessárias (a planilha tem várias): primeiro os nomes, depois o conteúdo */
+  const todas = XLSX.read(buf, { type:"array", bookSheets:true }).SheetNames;
+  const alvo = todas.filter(n=> /receitas?\s*x\s*despesas?/i.test(n));
+  const wb = XLSX.read(buf, { type:"array", sheets: alvo.length ? alvo : todas });
+  /* Lê as células cruas (data = número serial do Excel, valor = número): nada de conversão por texto,
+     que trocava dia e mês. Prefere a aba "Receitas x Despesas"; senão a primeira com DATA e VALOR. */
   const nomes = wb.SheetNames;
-  const ordem = [...nomes.filter(n=> /receitas?\s*x\s*despesas?/i.test(n)), ...nomes];
+  const ordem = [...nomes.filter(n=> /receitas?\s*x\s*despesas?/i.test(n)), ...nomes.filter(n=> !/receitas?\s*x\s*despesas?/i.test(n))];
   for(const n of ordem){
-    const csv = XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS:";", dateNF:"dd/mm/yyyy", rawNumbers:true });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header:1, raw:true, defval:"", blankrows:false });
+    const iCab = rows.findIndex(r=> r.some(x=> /^\s*data\s*$/i.test(String(x))) && r.some(x=> /^\s*valor\s*$/i.test(String(x))));
+    if(iCab < 0) continue;
+    const cab = rows[iCab].map(x=> String(x).toUpperCase());
+    if(cab.some(h=> /C\/D/.test(h))) return lerPlanilhaCelulas(rows.slice(iCab), iCab + 1);
+    /* outro layout com Data e Valor: usa o leitor genérico */
+    const colData = new Set(cab.map((h,i)=> /DATA|VENC/.test(h) ? i : -1).filter(i=> i>=0));
+    const csv = rows.slice(iCab).map((r,k)=> r.map((x,i)=> {
+      if(k>0 && colData.has(i)){ const d = normalizaData(x); if(d) return `${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`; }
+      return String(x).replace(/;/g, ",");
+    }).join(";")).join("\n");
     const r = lerCSV(csv);
     if(r.length) return r;
   }
-  return [];
+  throw new Error('não encontrei a aba "Receitas x Despesas" (nem outra aba com colunas DATA e VALOR)');
 }
 
 /* ---------- XML de nota fiscal (NF-e e NFS-e) ---------- */
