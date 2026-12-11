@@ -1,0 +1,15 @@
+{
+  "name": "sistema-empresarial",
+  "version": "0.1.0",
+  "description": "Sistema empresarial com camada de integração de IA plugável",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "UNLICENSED"
+}
