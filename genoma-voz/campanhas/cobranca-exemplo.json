@@ -17,7 +17,12 @@
     "provedorTts": "ElevenLabs",
     "voz": "COLOQUE_AQUI_O_ID_DA_VOZ-flash_v2_5-1.0_0.8_0.8",
     "provedorStt": "Deepgram",
-    "dicas": ["Empresa Exemplo", "Pix", "boleto", "parcelamento"]
+    "dicas": [
+      "Empresa Exemplo",
+      "Pix",
+      "boleto",
+      "parcelamento"
+    ]
   },
   "objetivo": "Falar com o titular, informar sobre a pendência financeira e ajudar a regularizar: pagamento à vista, promessa de pagamento ou acordo parcelado dentro da política.",
   "roteiro": {
@@ -29,17 +34,29 @@
       "Pergunte se a pessoa consegue regularizar à vista. Se não, entenda a situação e simule opções com calcular_acordo, começando sem desconto e com menos parcelas.",
       "Repita as condições, obtenha um 'sim' claro e registre com registrar_acordo ou registrar_promessa_pagamento."
     ],
-    "encerramento": "Agradeça, diga que as instruções de pagamento chegam pelos canais cadastrados e deseje um bom dia."
+    "encerramento": "Agradeça, diga que as instruções de pagamento chegam pelos canais cadastrados e deseje um bom dia.",
+    "aberturaWhatsapp": "Olá, {{contato.primeiroNome}}! Aqui é o {{agente.nome}}, assistente virtual da {{empresa.nome}}. Tenho um assunto do seu interesse para tratar. Posso falar com você por aqui?"
   },
   "conhecimento": {
-    "arquivos": ["conhecimento/exemplo-cobranca.md"],
+    "arquivos": [
+      "conhecimento/exemplo-cobranca.md"
+    ],
     "faq": [
-      { "pergunta": "Já paguei", "resposta": "Peça a data e a forma de pagamento, registre e diga que a equipe vai conferir e retornar; não insista na cobrança." }
+      {
+        "pergunta": "Já paguei",
+        "resposta": "Peça a data e a forma de pagamento, registre e diga que a equipe vai conferir e retornar; não insista na cobrança."
+      }
     ]
   },
   "objecoes": [
-    { "objecao": "Estou sem dinheiro agora", "resposta": "Entendo, isso acontece. Vamos ver uma condição que caiba no seu orçamento?" },
-    { "objecao": "Não reconheço essa dívida", "resposta": "Sem problemas, vou registrar e pedir para a equipe te mandar os detalhes para conferência." }
+    {
+      "objecao": "Estou sem dinheiro agora",
+      "resposta": "Entendo, isso acontece. Vamos ver uma condição que caiba no seu orçamento?"
+    },
+    {
+      "objecao": "Não reconheço essa dívida",
+      "resposta": "Sem problemas, vou registrar e pedir para a equipe te mandar os detalhes para conferência."
+    }
   ],
   "cobranca": {
     "verificacaoIdentidade": "cpf_final",
@@ -48,19 +65,33 @@
     "valorMinimoParcela": 100,
     "entradaMinimaPercentual": 20,
     "prazoMaximoPrimeiroPagamentoDias": 5,
-    "meiosPagamento": ["Pix", "boleto"]
+    "meiosPagamento": [
+      "Pix",
+      "boleto"
+    ]
   },
   "compliance": {
     "divulgarQueEhIA": true,
     "avisoGravacao": true,
     "fusoHorario": "America/Sao_Paulo",
-    "horarioSemana": { "inicio": "08:00", "fim": "20:00" },
-    "horarioSabado": { "inicio": "08:00", "fim": "14:00" },
+    "horarioSemana": {
+      "inicio": "08:00",
+      "fim": "20:00"
+    },
+    "horarioSabado": {
+      "inicio": "08:00",
+      "fim": "14:00"
+    },
     "ligarDomingo": false,
-    "datasBloqueadas": ["2026-12-25", "2027-01-01"],
+    "datasBloqueadas": [
+      "2026-12-25",
+      "2027-01-01"
+    ],
     "duracaoMaximaMin": 10
   },
-  "transferencia": { "numero": "+5511900000000" },
+  "transferencia": {
+    "numero": "+5511900000000"
+  },
   "restricoes": [
     "Nunca mencione negativação, protesto ou ação judicial.",
     "Nunca ligue de volta no mesmo dia se a pessoa pediu para não ligar."

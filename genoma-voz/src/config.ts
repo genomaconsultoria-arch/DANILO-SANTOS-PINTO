@@ -25,6 +25,34 @@ export const config = {
     validarAssinatura: opcional("TWILIO_VALIDAR_ASSINATURA", "true") === "true",
   },
 
+  /** WhatsApp via WAHA (https://waha.devlike.pro), instalado no seu servidor. */
+  waha: {
+    url: opcional("WAHA_URL").replace(/\/$/, ""),
+    apiKey: opcional("WAHA_API_KEY"),
+    sessao: opcional("WAHA_SESSAO", "default"),
+    /** Segredo colocado na URL do webhook configurado no WAHA (?token=...). */
+    tokenWebhook: opcional("WAHA_TOKEN_WEBHOOK"),
+    /** Campanha usada quando alguém manda mensagem sem conversa em andamento. */
+    campanhaPadrao: opcional("WHATSAPP_CAMPANHA_PADRAO"),
+    /** Espera após a última mensagem antes de responder (pessoas mandam várias seguidas). */
+    esperaAgruparMs: Number(opcional("WHATSAPP_ESPERA_MS", "4000")),
+    /** Intervalo entre mensagens de abertura em disparos ativos (protege o número contra bloqueio). */
+    intervaloDisparoMs: Number(opcional("WHATSAPP_INTERVALO_DISPARO_MS", "20000")),
+    /** Após quantas horas sem mensagens a conversa é considerada encerrada. */
+    expiracaoHoras: Number(opcional("WHATSAPP_EXPIRACAO_HORAS", "72")),
+  },
+
+  /** Google Agenda: OAuth da conta (recomendado, permite convidar) OU conta de serviço. */
+  google: {
+    clientId: opcional("GOOGLE_CLIENT_ID"),
+    clientSecret: opcional("GOOGLE_CLIENT_SECRET"),
+    refreshToken: opcional("GOOGLE_REFRESH_TOKEN"),
+    /** JSON da conta de serviço (conteúdo do arquivo, numa linha) — alternativa ao OAuth. */
+    contaServicoJson: opcional("GOOGLE_CONTA_SERVICO_JSON"),
+    /** Com conta de serviço + delegação em todo o domínio: e-mail do usuário a representar. */
+    contaServicoUsuario: opcional("GOOGLE_CONTA_SERVICO_USUARIO"),
+  },
+
   /** Webhook opcional (CRM, n8n, Zapier, Make...) que recebe o resultado de cada ligação. */
   webhookResultados: opcional("WEBHOOK_RESULTADOS"),
 

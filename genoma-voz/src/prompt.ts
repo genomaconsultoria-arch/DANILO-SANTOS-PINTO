@@ -1,3 +1,4 @@
+import type { Canal } from "./armazenamento.js";
 import { lerConhecimento, preencherModelo, primeiroNome, type Campanha, type Contato } from "./campanha.js";
 
 /**
@@ -19,6 +20,18 @@ const REGRAS_DE_VOZ = `
 - Se perceber que é uma secretária eletrônica ou URA, encerre com encerrar_ligacao (resultado "sem_resultado").
 `.trim();
 
+const REGRAS_DE_WHATSAPP = `
+## Como escrever (isto é uma conversa de WhatsApp)
+- Escreva como uma pessoa brasileira real no WhatsApp: mensagens curtas, naturais, cordiais. Nada de textão.
+- Normalmente 1 a 3 frases. Para separar em mensagens diferentes (como uma pessoa faria), deixe uma linha em branco entre elas — no máximo 3 mensagens por vez.
+- Uma pergunta por vez. Use emojis com moderação (no máximo um, e só se combinar com o tom).
+- Pode usar *negrito* do WhatsApp para destacar datas, horários e valores. Nada de títulos, tabelas ou markdown de links.
+- Responda ao que a pessoa escreveu antes de voltar ao roteiro. Se ela mandou várias mensagens, responda a todas de uma vez.
+- Se receber "[a pessoa enviou um áudio/imagem...]", peça com gentileza para escrever em texto.
+- Nunca invente informação. Se não souber, diga que vai verificar com a equipe.
+- Se a pessoa sumir, não insista: a conversa fica aberta e ela pode voltar quando quiser.
+`.trim();
+
 const REGRAS_COBRANCA = `
 ## Regras obrigatórias de cobrança (CDC art. 42 e LGPD)
 - Antes de verificar a identidade com verificar_identidade, NUNCA mencione dívida, atraso, valores, contrato ou o motivo da cobrança — nem para familiares, colegas ou secretárias. Para terceiros diga apenas que é um assunto pessoal e peça um horário para falar com o titular.
@@ -37,19 +50,19 @@ const REGRAS_SDR = `
 - Respeite um "não". No máximo uma tentativa de contornar a objeção; depois agradeça e encerre.
 `.trim();
 
-export function promptDaCampanha(c: Campanha): string {
+export function promptDaCampanha(c: Campanha, canal: Canal = "voz"): string {
   const conhecimento = lerConhecimento(c);
   const partes: string[] = [];
 
   partes.push(
-    `Você é ${c.agente.nome}, ${c.agente.cargo} da ${c.empresa.nome}, fazendo uma ligação telefônica em ${c.agente.idioma}. Tom: ${c.agente.tom}.`,
+    `Você é ${c.agente.nome}, ${c.agente.cargo} da ${c.empresa.nome}, ${canal === "voz" ? "em uma ligação telefônica" : "conversando pelo WhatsApp"} em ${c.agente.idioma}. Tom: ${c.agente.tom}.`,
   );
   if (c.compliance.divulgarQueEhIA)
     partes.push(
-      "Você é um assistente virtual com voz. A abertura já informou isso. Se perguntarem se você é um robô ou uma pessoa, confirme com naturalidade que é um assistente virtual da empresa e siga ajudando.",
+      "Você é um assistente virtual. A abertura já informou isso. Se perguntarem se você é um robô ou uma pessoa, confirme com naturalidade que é um assistente virtual da empresa e siga ajudando.",
     );
   partes.push(`## Empresa\n${c.empresa.descricao}${c.empresa.site ? `\nSite: ${c.empresa.site}` : ""}`);
-  partes.push(`## Objetivo desta ligação\n${c.objetivo}`);
+  partes.push(`## Objetivo desta conversa\n${c.objetivo}`);
   if (c.roteiro.etapas.length)
     partes.push(`## Roteiro (guia, não texto para ler)\n${c.roteiro.etapas.map((e, i) => `${i + 1}. ${e}`).join("\n")}`);
   if (c.roteiro.encerramento) partes.push(`## Encerramento\n${c.roteiro.encerramento}`);
@@ -57,6 +70,7 @@ export function promptDaCampanha(c: Campanha): string {
   partes.push(c.tipo === "sdr" ? REGRAS_SDR : REGRAS_COBRANCA);
 
   if (c.tipo === "sdr" && c.sdr) {
+    partes.push("Antes de propor horários, use consultar_horarios para oferecer horários realmente livres.");
     if (c.sdr.criteriosQualificacao.length)
       partes.push(`## Critérios de qualificação\n${c.sdr.criteriosQualificacao.map((x) => `- ${x}`).join("\n")}`);
     partes.push(
@@ -72,26 +86,28 @@ export function promptDaCampanha(c: Campanha): string {
   if (c.restricoes.length) partes.push(`## Restrições — nunca quebre\n${c.restricoes.map((r) => `- ${r}`).join("\n")}`);
   if (c.empresa.telefoneRetorno) partes.push(`Canal oficial de retorno: ${c.empresa.telefoneRetorno}.`);
 
-  partes.push(REGRAS_DE_VOZ);
+  partes.push(canal === "voz" ? REGRAS_DE_VOZ : REGRAS_DE_WHATSAPP);
   partes.push(
     "Use as ferramentas para registrar tudo o que acontecer. Quando a conversa terminar, chame encerrar_ligacao (ou registrar_optout / transferir_para_humano quando for o caso) e então diga apenas uma despedida curta.",
   );
   return partes.join("\n\n");
 }
 
-export function promptDaLigacao(c: Campanha, contato: Contato, agora: Date): string {
+export function promptDaLigacao(c: Campanha, contato: Contato, agora: Date, canal: Canal = "voz"): string {
   const quando = agora.toLocaleString("pt-BR", {
     timeZone: c.compliance.fusoHorario,
     dateStyle: "full",
     timeStyle: "short",
   });
   const linhas = [
-    `## Esta ligação`,
+    canal === "voz" ? `## Esta ligação` : `## Esta conversa de WhatsApp`,
     `Agora é ${quando} (fuso ${c.compliance.fusoHorario}). Ao usar datas nas ferramentas, use esse fuso.`,
   ];
-  if (contato.dados.origem === "ligação recebida")
+  if (contato.dados.origem === "whatsapp recebido")
+    linhas.push(`A pessoa mandou mensagem para a empresa pelo WhatsApp (${contato.telefone}). Nome no perfil: ${contato.nome}. Descubra com naturalidade como ajudar.`);
+  else if (contato.dados.origem === "ligação recebida")
     linhas.push(`A pessoa LIGOU para a empresa do número ${contato.telefone}. Você ainda não sabe o nome dela: pergunte com naturalidade e descubra como ajudar.`);
-  else linhas.push(`Você ligou para: ${contato.nome} (chame de ${primeiroNome(contato.nome)}).`);
+  else linhas.push(`Você ${canal === "voz" ? "ligou" : "escreveu"} para: ${contato.nome} (chame de ${primeiroNome(contato.nome)}).`);
   if (contato.empresa) linhas.push(`Empresa do contato: ${contato.empresa}`);
   if (contato.cargo) linhas.push(`Cargo: ${contato.cargo}`);
   if (contato.email) linhas.push(`E-mail cadastrado: ${contato.email}`);
@@ -120,4 +136,14 @@ export function textoCaixaPostal(c: Campanha, contato: Contato): string {
   return c.roteiro.caixaPostal
     ? preencherModelo(c.roteiro.caixaPostal, { contato: { ...contato, primeiroNome: primeiroNome(contato.nome) }, agente: c.agente, empresa: c.empresa })
     : padrao;
+}
+
+/** Primeira mensagem de uma conversa de WhatsApp iniciada pela empresa. */
+export function textoAberturaWhatsapp(c: Campanha, contato: Contato): string {
+  const ctx = { contato: { ...contato, primeiroNome: primeiroNome(contato.nome) }, agente: c.agente, empresa: c.empresa };
+  const modelo =
+    c.roteiro.aberturaWhatsapp ??
+    `Oi, {{contato.primeiroNome}}! Aqui é {{agente.nome}}, ${c.compliance.divulgarQueEhIA ? "assistente virtual" : c.agente.cargo} da {{empresa.nome}}. ` +
+      (c.tipo === "cobranca" ? "Tenho um assunto para tratar com você. Posso falar agora?" : "Tudo bem? Posso te fazer uma pergunta rápida?");
+  return preencherModelo(modelo, ctx);
 }

@@ -18,7 +18,11 @@
     "provedorTts": "ElevenLabs",
     "voz": "COLOQUE_AQUI_O_ID_DA_VOZ-flash_v2_5-1.0_0.8_0.8",
     "provedorStt": "Deepgram",
-    "dicas": ["Empresa Exemplo", "fluxo de caixa", "conciliação"]
+    "dicas": [
+      "Empresa Exemplo",
+      "fluxo de caixa",
+      "conciliação"
+    ]
   },
   "objetivo": "Apresentar rapidamente a Empresa Exemplo, entender se o contato tem dor com gestão financeira e, se fizer sentido, agendar uma reunião de 30 minutos com um especialista.",
   "roteiro": {
@@ -31,19 +35,37 @@
       "Confirme dia, horário e e-mail para o convite."
     ],
     "encerramento": "Agradeça pelo tempo e reforce o próximo passo combinado.",
-    "caixaPostal": "Olá {{contato.primeiroNome}}, aqui é a {{agente.nome}}, da {{empresa.nome}}. Liguei para uma conversa rápida sobre a gestão financeira da sua empresa. Tento novamente em outro momento. Obrigada!"
+    "caixaPostal": "Olá {{contato.primeiroNome}}, aqui é a {{agente.nome}}, da {{empresa.nome}}. Liguei para uma conversa rápida sobre a gestão financeira da sua empresa. Tento novamente em outro momento. Obrigada!",
+    "aberturaWhatsapp": "Oi, {{contato.primeiroNome}}! Aqui é a {{agente.nome}}, assistente virtual da {{empresa.nome}} 😊 Vi seu interesse em organizar o financeiro da empresa. Posso te fazer duas perguntas rápidas?"
   },
   "conhecimento": {
-    "arquivos": ["conhecimento/exemplo-produto.md"],
+    "arquivos": [
+      "conhecimento/exemplo-produto.md"
+    ],
     "faq": [
-      { "pergunta": "Quanto custa?", "resposta": "Os planos dependem do porte da empresa; o especialista apresenta valores na reunião. Planos a partir de R$ 199 por mês." },
-      { "pergunta": "Como conseguiram meu número?", "resposta": "Seu contato veio de cadastro em nosso site ou de base comercial pública. Se preferir, removo seu número agora mesmo." }
+      {
+        "pergunta": "Quanto custa?",
+        "resposta": "Os planos dependem do porte da empresa; o especialista apresenta valores na reunião. Planos a partir de R$ 199 por mês."
+      },
+      {
+        "pergunta": "Como conseguiram meu número?",
+        "resposta": "Seu contato veio de cadastro em nosso site ou de base comercial pública. Se preferir, removo seu número agora mesmo."
+      }
     ]
   },
   "objecoes": [
-    { "objecao": "Não tenho tempo", "resposta": "Entendo totalmente. Por isso a proposta é só uma conversa de 30 minutos, no horário que for melhor para você." },
-    { "objecao": "Já uso outro sistema", "resposta": "Ótimo, então você já sabe o valor de ter isso organizado. Muitos clientes vieram de outros sistemas buscando conciliação automática; vale comparar." },
-    { "objecao": "Me manda por e-mail", "resposta": "Mando sim! E para o material fazer sentido, posso te fazer duas perguntas rápidas sobre como vocês trabalham hoje?" }
+    {
+      "objecao": "Não tenho tempo",
+      "resposta": "Entendo totalmente. Por isso a proposta é só uma conversa de 30 minutos, no horário que for melhor para você."
+    },
+    {
+      "objecao": "Já uso outro sistema",
+      "resposta": "Ótimo, então você já sabe o valor de ter isso organizado. Muitos clientes vieram de outros sistemas buscando conciliação automática; vale comparar."
+    },
+    {
+      "objecao": "Me manda por e-mail",
+      "resposta": "Mando sim! E para o material fazer sentido, posso te fazer duas perguntas rápidas sobre como vocês trabalham hoje?"
+    }
   ],
   "sdr": {
     "criteriosQualificacao": [
@@ -54,19 +76,31 @@
     "duracaoReuniaoMin": 30,
     "agendaInicio": "09:00",
     "agendaFim": "18:00",
-    "diasAntecedenciaMax": 10
+    "diasAntecedenciaMax": 10,
+    "calendarioId": "primary",
+    "criarMeet": true,
+    "tituloEvento": "Reunião {{empresa.nome}} + {{contato.nome}}",
+    "convidadosInternos": []
   },
   "compliance": {
     "divulgarQueEhIA": true,
     "avisoGravacao": true,
     "fusoHorario": "America/Sao_Paulo",
-    "horarioSemana": { "inicio": "09:00", "fim": "18:00" },
+    "horarioSemana": {
+      "inicio": "09:00",
+      "fim": "18:00"
+    },
     "horarioSabado": null,
     "ligarDomingo": false,
-    "datasBloqueadas": ["2026-12-25", "2027-01-01"],
+    "datasBloqueadas": [
+      "2026-12-25",
+      "2027-01-01"
+    ],
     "duracaoMaximaMin": 8
   },
-  "transferencia": { "numero": "+5511900000000" },
+  "transferencia": {
+    "numero": "+5511900000000"
+  },
   "restricoes": [
     "Não prometa descontos nem condições comerciais.",
     "Não fale mal de concorrentes."

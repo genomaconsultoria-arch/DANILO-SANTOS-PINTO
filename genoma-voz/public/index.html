@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Genoma Voz — Painel de Ligações</title>
+<title>Genoma Voz — Painel de Atendimento</title>
 <link rel="icon" href="logo-genoma-vertical.png">
 <style>
   :root { --azul:#1e3a5f; --escuro:#0d141a; --verde:#2e7d32; --laranja:#f26a21; --fundo:#f2f6fc; --borda:#d9e2ec; }
@@ -38,7 +38,7 @@
 <body>
 <header>
   <img src="logo-genoma-horizontal.png" alt="Genoma Consultoria">
-  <h1>Agente de Voz — SDR e Cobrança</h1>
+  <h1>Agentes de Voz e WhatsApp — SDR e Cobrança</h1>
 </header>
 <main>
   <section>
@@ -69,14 +69,15 @@
         <textarea id="contatos" placeholder="nome;telefone;email;valorDevido;vencimento;cpfFinal&#10;João da Silva;+5511999998888;joao@ex.com;1.250,00;2026-11-10;123"></textarea>
       </div>
     </div>
-    <button onclick="disparar()">Iniciar ligações</button>
+    <button onclick="disparar('ligacao')">📞 Iniciar ligações</button>
+    <button onclick="disparar('whatsapp')" class="sec">💬 Iniciar conversas no WhatsApp</button>
     <div id="msgDisparo" class="msg"></div>
   </section>
 
   <section>
     <h2>Ligações recentes <button class="sec" onclick="carregarLigacoes()">Atualizar</button></h2>
     <table>
-      <thead><tr><th>Quando</th><th>Contato</th><th>Campanha</th><th>Status</th><th>Resultado</th><th>Resumo</th></tr></thead>
+      <thead><tr><th>Quando</th><th>Canal</th><th>Contato</th><th>Campanha</th><th>Status</th><th>Resultado</th><th>Resumo</th></tr></thead>
       <tbody id="ligacoes"></tbody>
     </table>
   </section>
@@ -146,14 +147,16 @@ function parseCsv(texto) {
   });
 }
 
-async function disparar() {
+async function disparar(canal) {
   const msg = document.getElementById("msgDisparo");
   try {
     const contatos = parseCsv(document.getElementById("contatos").value);
     if (!contatos.length) throw new Error("Nenhum contato informado.");
     const id = document.getElementById("campanha").value;
-    if (!confirm(`Iniciar ${contatos.length} ligação(ões) na campanha "${id}"?`)) return;
-    const r = await api(`/api/campanhas/${encodeURIComponent(id)}/disparar`, { method: "POST", body: JSON.stringify({ contatos }) });
+    const nomeAcao = canal === "whatsapp" ? "conversa(s) no WhatsApp" : "ligação(ões)";
+    if (!confirm(`Iniciar ${contatos.length} ${nomeAcao} na campanha "${id}"?`)) return;
+    const rota = canal === "whatsapp" ? "whatsapp" : "disparar";
+    const r = await api(`/api/campanhas/${encodeURIComponent(id)}/${rota}`, { method: "POST", body: JSON.stringify({ contatos }) });
     msg.textContent = r.ligacoes.map((l) => `${l.telefone}: ${l.status}`).join("\n");
     setTimeout(carregarLigacoes, 1500);
   } catch (e) { msg.textContent = e.message; }
@@ -166,13 +169,14 @@ async function carregarLigacoes() {
     const atendidas = ls.filter((l) => l.transcricao.some((t) => t.quem === "cliente")).length;
     const conta = (r) => ls.filter((l) => l.resultado === r).length;
     document.getElementById("kpis").innerHTML = [
-      ["Ligações", total], ["Conversas", atendidas], ["Reuniões", conta("reuniao_agendada")],
+      ["Contatos", total], ["Conversas", atendidas], ["Reuniões", conta("reuniao_agendada")],
       ["Acordos + promessas", conta("acordo_fechado") + conta("promessa_pagamento")], ["Opt-out", conta("optout")],
     ].map(([n, v]) => `<div class="kpi"><b>${v}</b>${n}</div>`).join("");
     document.getElementById("ligacoes").innerHTML = ls.map((l) => {
       const cls = BONS.includes(l.resultado) ? "bom" : RUINS.includes(l.resultado) ? "ruim" : "";
       return `<tr class="clicavel" onclick="detalhar('${esc(l.id)}')">
         <td>${esc(new Date(l.criadaEm).toLocaleString("pt-BR"))}</td>
+        <td>${l.canal === "whatsapp" ? "💬 WhatsApp" : "📞 Voz"}${l.pausada ? '<br><span class="tag ruim">com humano</span>' : ""}</td>
         <td>${esc(l.contato.nome)}<br><small>${esc(l.contato.telefone)}</small></td>
         <td>${esc(l.campanhaId)}</td><td>${esc(l.status)}</td>
         <td><span class="tag ${cls}">${esc(l.resultado.replaceAll("_", " "))}</span></td>
@@ -185,12 +189,18 @@ async function detalhar(id) {
   const l = await api(`/api/ligacoes/${id}`);
   const box = document.getElementById("detalhe"); box.hidden = false;
   document.getElementById("conteudoDetalhe").innerHTML = `
-    <p><b>${esc(l.contato.nome)}</b> · ${esc(l.contato.telefone)} · resultado: <b>${esc(l.resultado)}</b></p>
+    <p><b>${esc(l.contato.nome)}</b> · ${esc(l.contato.telefone)} · ${l.canal === "whatsapp" ? "WhatsApp" : "Voz"} · resultado: <b>${esc(l.resultado)}</b></p>
+    ${l.pausada ? `<p><span class="tag ruim">Atendimento com humano</span> <button class="sec" onclick="retomar('${esc(l.id)}')">Devolver ao robô</button></p>` : ""}
     <h2>Transcrição</h2>
     <div class="transcricao">${l.transcricao.map((t) => `<p class="${t.quem}"><b>${t.quem === "agente" ? "Agente" : "Cliente"}:</b> ${esc(t.texto)}</p>`).join("") || "<p>Sem conversa.</p>"}</div>
     <h2>Eventos</h2>
     <table>${l.eventos.map((e) => `<tr><td>${esc(new Date(e.em).toLocaleTimeString("pt-BR"))}</td><td>${esc(e.tipo)}</td><td><small>${esc(JSON.stringify(e.dados))}</small></td></tr>`).join("")}</table>`;
   box.scrollIntoView({ behavior: "smooth" });
+}
+
+async function retomar(id) {
+  await api(`/api/conversas/${id}/retomar`, { method: "POST" });
+  detalhar(id); carregarLigacoes();
 }
 
 document.getElementById("token").value = token();

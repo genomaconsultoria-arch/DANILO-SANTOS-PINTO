@@ -1,8 +1,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { Campanha } from "./campanha.js";
-import { adicionarOptout, registrarEvento, type Ligacao, type Resultado } from "./armazenamento.js";
+import { preencherModelo } from "./campanha.js";
+import { adicionarOptout, registrarEvento, type Canal, type Ligacao, type Resultado } from "./armazenamento.js";
 import { momentoLocal } from "./compliance.js";
+import { agendaConfigurada, criarEvento, estaLivre, sugerirHorarios } from "./agenda.js";
 
 /**
  * Ferramentas que a IA pode acionar durante a ligação. Toda regra de negócio
@@ -13,6 +15,7 @@ import { momentoLocal } from "./compliance.js";
 export interface ContextoFerramenta {
   campanha: Campanha;
   ligacao: Ligacao;
+  canal: Canal;
   agora: () => Date;
   /** Ações que o servidor executa ao fim da fala atual. */
   acoes: { encerrar?: boolean; transferirPara?: string };
@@ -22,7 +25,7 @@ interface Ferramenta<S extends z.ZodType> {
   nome: string;
   descricao: string;
   esquema: S;
-  executar: (ctx: ContextoFerramenta, entrada: z.infer<S>) => string;
+  executar: (ctx: ContextoFerramenta, entrada: z.infer<S>) => string | Promise<string>;
 }
 
 function ferramenta<S extends z.ZodType>(f: Ferramenta<S>): Ferramenta<z.ZodType> {
@@ -110,7 +113,7 @@ function exigirIdentidade(ctx: ContextoFerramenta): string | null {
 const encerrarLigacao = ferramenta({
   nome: "encerrar_ligacao",
   descricao:
-    "Encerra a ligação depois da sua próxima fala. Use quando a conversa terminar (objetivo cumprido, recusa, pessoa errada, pedido para desligar). Depois de chamar, diga uma despedida curta.",
+    "Encerra a conversa depois da sua próxima mensagem/fala. Use quando a conversa terminar (objetivo cumprido, recusa, pessoa errada, pedido para parar). Depois de chamar, despeça-se em uma frase curta.",
   esquema: z.object({
     resultado: z
       .enum(["qualificado_sem_reuniao", "nao_qualificado", "recusou", "pessoa_errada", "retorno_agendado", "sem_resultado"])
@@ -122,7 +125,7 @@ const encerrarLigacao = ferramenta({
     ctx.ligacao.resumo = e.resumo;
     ctx.acoes.encerrar = true;
     registrarEvento(ctx.ligacao, "encerramento", e);
-    return "Ok. A ligação será encerrada logo após sua próxima fala. Despeça-se em uma frase curta e cordial.";
+    return "Ok. A conversa será encerrada logo após sua próxima fala. Despeça-se em uma frase curta e cordial.";
   },
 });
 
@@ -134,6 +137,14 @@ const transferirParaHumano = ferramenta({
   executar: (ctx, e) => {
     const numero = ctx.campanha.transferencia?.numero;
     registrarEvento(ctx.ligacao, "pedido_transferencia", { ...e, disponivel: Boolean(numero) });
+    if (ctx.canal === "whatsapp") {
+      // No WhatsApp o robô pausa e um humano assume a mesma conversa.
+      ctx.ligacao.pausada = true;
+      if (numero) ctx.acoes.transferirPara = numero;
+      definirResultado(ctx.ligacao, "transferido_humano");
+      ctx.ligacao.resumo = `Encaminhado para humano: ${e.motivo}`;
+      return "Encaminhado. Avise que um atendente da equipe vai continuar a conversa por aqui em breve. Não diga mais nada depois disso.";
+    }
     if (!numero)
       return "Não há atendente disponível para transferência agora. Ofereça agendar um retorno com a equipe (agendar_retorno).";
     ctx.acoes.transferirPara = numero;
@@ -191,34 +202,99 @@ const registrarQualificacao = ferramenta({
   },
 });
 
+function validarHorarioReuniao(ctx: ContextoFerramenta, quando: Date): string | null {
+  const regras = ctx.campanha.sdr!;
+  if (Number.isNaN(quando.getTime())) return "Data/hora inválida. Use ISO 8601 com fuso, ex.: 2026-12-15T14:00:00-03:00.";
+  const agora = ctx.agora();
+  if (quando.getTime() <= agora.getTime() + 60 * 60 * 1000)
+    return "Horário muito próximo ou no passado. Ofereça um horário com pelo menos 1 hora de antecedência.";
+  const fuso = ctx.campanha.compliance.fusoHorario;
+  const local = momentoLocal(quando, fuso);
+  const hoje = momentoLocal(agora, fuso);
+  if (diasEntre(hoje.data, local.data) > regras.diasAntecedenciaMax)
+    return `Só é possível agendar com até ${regras.diasAntecedenciaMax} dias de antecedência. Ofereça uma data mais próxima.`;
+  if (local.diaSemana === 0 || local.diaSemana === 6) return "Reuniões só em dias úteis. Ofereça um dia de segunda a sexta.";
+  const [hi, mi] = regras.agendaInicio.split(":").map(Number);
+  const [hf, mf] = regras.agendaFim.split(":").map(Number);
+  if (local.minutos < hi! * 60 + mi! || local.minutos + regras.duracaoReuniaoMin > hf! * 60 + mf!)
+    return `A agenda funciona das ${regras.agendaInicio} às ${regras.agendaFim}. Ofereça um horário dentro dessa janela.`;
+  return null;
+}
+
+const formatarHorario = (d: Date, fuso: string) =>
+  d.toLocaleString("pt-BR", { timeZone: fuso, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+const consultarHorarios = ferramenta({
+  nome: "consultar_horarios",
+  descricao:
+    "Consulta a agenda real e devolve horários livres para a reunião. Use antes de propor horários, para oferecer duas opções que existem de verdade.",
+  esquema: z.object({}),
+  executar: async (ctx) => {
+    const regras = ctx.campanha.sdr!;
+    const fuso = ctx.campanha.compliance.fusoHorario;
+    if (!agendaConfigurada())
+      return `Agenda não conectada. Proponha horários em dias úteis entre ${regras.agendaInicio} e ${regras.agendaFim}, com até ${regras.diasAntecedenciaMax} dias de antecedência.`;
+    try {
+      const livres = await sugerirHorarios(regras.calendarioId, regras, fuso, ctx.agora());
+      if (!livres.length) return "Não há horários livres no período. Ofereça agendar um retorno.";
+      return `Horários livres (ofereça dois): ${livres.map((l) => `${formatarHorario(l.inicio, fuso)} [${l.inicio.toISOString()}]`).join("; ")}.`;
+    } catch (err) {
+      registrarEvento(ctx.ligacao, "erro_agenda", { erro: (err as Error).message });
+      return `Não consegui consultar a agenda agora. Proponha horários em dias úteis entre ${regras.agendaInicio} e ${regras.agendaFim}.`;
+    }
+  },
+});
+
 const agendarReuniao = ferramenta({
   nome: "agendar_reuniao",
-  descricao: "Agenda a reunião com o especialista. Confirme dia, horário e e-mail com a pessoa antes de chamar.",
+  descricao:
+    "Agenda a reunião com o especialista e envia o convite (com link do Meet) para o e-mail da pessoa. Confirme dia, horário e e-mail antes de chamar.",
   esquema: z.object({
     dataHora: DataHora,
-    email: z.string().optional().describe("E-mail para envio do convite, soletrado/confirmado com a pessoa."),
-    observacoes: z.string().optional(),
+    email: z.string().optional().describe("E-mail para envio do convite, confirmado com a pessoa."),
+    observacoes: z.string().optional().describe("Contexto útil para o especialista: dores, tamanho da empresa, interesse."),
   }),
-  executar: (ctx, e) => {
+  executar: async (ctx, e) => {
     const regras = ctx.campanha.sdr!;
-    const quando = new Date(e.dataHora);
-    if (Number.isNaN(quando.getTime())) return "Data/hora inválida. Use ISO 8601 com fuso, ex.: 2026-12-15T14:00:00-03:00.";
-    const agora = ctx.agora();
-    if (quando.getTime() <= agora.getTime() + 60 * 60 * 1000)
-      return "Horário muito próximo ou no passado. Ofereça um horário com pelo menos 1 hora de antecedência.";
     const fuso = ctx.campanha.compliance.fusoHorario;
-    const local = momentoLocal(quando, fuso);
-    const hoje = momentoLocal(agora, fuso);
-    if (diasEntre(hoje.data, local.data) > regras.diasAntecedenciaMax)
-      return `Só é possível agendar com até ${regras.diasAntecedenciaMax} dias de antecedência. Ofereça uma data mais próxima.`;
-    if (local.diaSemana === 0 || local.diaSemana === 6) return "Reuniões só em dias úteis. Ofereça um dia de segunda a sexta.";
-    const [hi, mi] = regras.agendaInicio.split(":").map(Number);
-    const [hf, mf] = regras.agendaFim.split(":").map(Number);
-    if (local.minutos < hi! * 60 + mi! || local.minutos + regras.duracaoReuniaoMin > hf! * 60 + mf!)
-      return `A agenda funciona das ${regras.agendaInicio} às ${regras.agendaFim}. Ofereça um horário dentro dessa janela.`;
+    const quando = new Date(e.dataHora);
+    const problema = validarHorarioReuniao(ctx, quando);
+    if (problema) return problema;
+    const email = e.email?.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "E-mail parece inválido. Confirme com a pessoa letra por letra.";
+    const fim = new Date(quando.getTime() + regras.duracaoReuniaoMin * 60_000);
+    let convite = "";
+    if (agendaConfigurada()) {
+      try {
+        if (!(await estaLivre(regras.calendarioId, { inicio: quando, fim })))
+          return "Esse horário acabou de ser ocupado na agenda. Use consultar_horarios e ofereça outra opção.";
+        const contato = ctx.ligacao.contato;
+        const evento = await criarEvento({
+          calendarioId: regras.calendarioId,
+          inicio: quando,
+          fim,
+          fuso,
+          titulo: preencherModelo(regras.tituloEvento, { contato, empresa: ctx.campanha.empresa, agente: ctx.campanha.agente }),
+          descricao: [
+            `Agendado pelo agente ${ctx.campanha.agente.nome} (${ctx.canal}).`,
+            `Contato: ${contato.nome} · ${contato.telefone}${contato.empresa ? ` · ${contato.empresa}` : ""}`,
+            e.observacoes ? `Observações: ${e.observacoes}` : "",
+          ].filter(Boolean).join("\n"),
+          convidados: [...(email ? [email] : []), ...regras.convidadosInternos],
+          criarMeet: regras.criarMeet,
+        });
+        registrarEvento(ctx.ligacao, "evento_google", evento);
+        convite = email
+          ? ` Convite enviado para ${email}${evento.meet ? `, com link do Google Meet (${evento.meet})` : ""}.`
+          : " Evento criado na agenda (sem e-mail do contato, então sem convite).";
+      } catch (err) {
+        registrarEvento(ctx.ligacao, "erro_agenda", { erro: (err as Error).message });
+        convite = " A agenda não respondeu; a equipe vai confirmar o convite manualmente.";
+      }
+    }
     registrarEvento(ctx.ligacao, "reuniao_agendada", { ...e, duracaoMin: regras.duracaoReuniaoMin });
     definirResultado(ctx.ligacao, "reuniao_agendada");
-    return `Reunião registrada para ${quando.toLocaleString("pt-BR", { timeZone: fuso, dateStyle: "full", timeStyle: "short" })}, duração de ${regras.duracaoReuniaoMin} minutos. Confirme com a pessoa e diga que o convite será enviado.`;
+    return `Reunião registrada para ${quando.toLocaleString("pt-BR", { timeZone: fuso, dateStyle: "full", timeStyle: "short" })}, duração de ${regras.duracaoReuniaoMin} minutos.${convite} Confirme com a pessoa.`;
   },
 });
 
@@ -357,7 +433,7 @@ export function ferramentasDaCampanha(c: Campanha): Ferramenta<z.ZodType>[] {
   const comuns = [agendarRetorno, transferirParaHumano, registrarOptout, encerrarLigacao];
   const especificas =
     c.tipo === "sdr"
-      ? [registrarQualificacao, agendarReuniao]
+      ? [registrarQualificacao, consultarHorarios, agendarReuniao]
       : [verificarIdentidade, calcularAcordoFerramenta, registrarAcordo, registrarPromessa];
   return [...especificas, ...comuns];
 }
@@ -375,17 +451,17 @@ export function definicoesParaClaude(c: Campanha): Anthropic.Beta.BetaTool[] {
 }
 
 /** Executa uma chamada de ferramenta validando a entrada. Nunca lança: erros voltam como texto para a IA. */
-export function executarFerramenta(
+export async function executarFerramenta(
   ctx: ContextoFerramenta,
   nome: string,
   entrada: unknown,
-): { conteudo: string; erro: boolean } {
+): Promise<{ conteudo: string; erro: boolean }> {
   const f = ferramentasDaCampanha(ctx.campanha).find((x) => x.nome === nome);
   if (!f) return { conteudo: `Ferramenta desconhecida: ${nome}`, erro: true };
   const parse = f.esquema.safeParse(entrada);
   if (!parse.success) return { conteudo: `Entrada inválida: ${z.prettifyError(parse.error)}`, erro: true };
   try {
-    return { conteudo: f.executar(ctx, parse.data), erro: false };
+    return { conteudo: await f.executar(ctx, parse.data), erro: false };
   } catch (err) {
     return { conteudo: `Erro ao executar ${nome}: ${(err as Error).message}`, erro: true };
   }

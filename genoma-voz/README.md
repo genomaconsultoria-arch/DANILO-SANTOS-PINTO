@@ -1,8 +1,13 @@
 <p align="center"><img src="public/logo-genoma-horizontal.png" alt="Genoma Consultoria" width="420"></p>
 
-# Genoma Voz — Agente de IA por telefone para SDR e Cobrança
+# Genoma Voz — Agentes de IA por telefone e WhatsApp para SDR e Cobrança
 
-Agente de voz humanizada que **faz e recebe ligações** em português. Ele conversa com naturalidade e pode ser interrompido. Cada uma das suas operações vira uma **campanha parametrizável** com voz, roteiro, base de conhecimento, objeções e regras de negócio.
+Dois agentes com o mesmo "cérebro":
+
+- **Agente de voz:** faz e recebe ligações com voz humanizada em português. Conversa com naturalidade e pode ser interrompido.
+- **Agente de WhatsApp:** atende e inicia conversas pelo **WAHA**. Responde em segundos, 24 horas por dia, com mensagens curtas e "digitando...".
+
+Os dois consultam a sua **agenda do Google**, marcam a reunião e enviam o convite com link do **Google Meet**. Cada uma das suas operações vira uma **campanha parametrizável**, usada pelos dois canais, com voz, roteiro, base de conhecimento, objeções e regras de negócio.
 
 - **SDR:** apresenta a empresa, qualifica o lead e agenda a reunião com o especialista.
 - **Cobrança:** confirma a identidade do titular, apresenta o débito e negocia acordo, parcelamento ou promessa de pagamento **dentro da política definida**. A política é checada em código, então a IA não consegue oferecer nada fora dela.
@@ -30,6 +35,8 @@ Lista de contatos ─▶ Painel/API ─▶ Twilio liga ─▶ Cliente atende
 | `src/ferramentas.ts` | Regras de negócio que a IA aciona (validadas em código) |
 | `src/prompt.ts` | Como o agente fala e se comporta |
 | `src/servidor.ts` | API, webhooks da Twilio e conexão de voz em tempo real |
+| `src/whatsapp.ts` | Agente de WhatsApp (WAHA): recebe, agrupa mensagens, responde, dispara e passa para um humano |
+| `src/agenda.ts` | Google Agenda: horários livres, criação do evento, convite e Meet |
 | `src/simulador.ts` | Conversa por texto no terminal para testar a campanha sem telefone |
 | `public/index.html` | Painel: disparo por CSV, indicadores, transcrições |
 
@@ -68,6 +75,54 @@ nome;telefone;email;valorDevido;vencimento;descricaoDebito;cpfFinal
 João da Silva;11999998888;joao@ex.com;1.250,00;2026-11-10;Mensalidades out/nov;123
 ```
 
+## Agente de WhatsApp (WAHA)
+
+1. Suba o WAHA no seu servidor e conecte o número da empresa pelo QR Code. O nome da sessão vai em `WAHA_SESSAO` (padrão `default`).
+2. No `.env`, preencha `WAHA_URL`, `WAHA_API_KEY` (se o seu WAHA usar), `WAHA_TOKEN_WEBHOOK` e `WHATSAPP_CAMPANHA_PADRAO`. Essa campanha atende quem manda mensagem para o número.
+3. No WAHA, configure o webhook da sessão com a URL abaixo e os eventos **`message`** e **`message.any`**:
+   ```
+   https://SEU-DOMINIO/whatsapp/webhook?token=SEU_WAHA_TOKEN_WEBHOOK
+   ```
+4. Pronto. Quem escrever para o número é atendido pelo agente da campanha padrão. Para iniciar conversas, use o painel: cole a lista e clique em **💬 Iniciar conversas no WhatsApp**.
+
+O que acontece em cada conversa:
+
+| Comportamento | Como funciona |
+|---|---|
+| Mensagens seguidas | O agente espera 4 segundos (`WHATSAPP_ESPERA_MS`) e responde a todas de uma vez |
+| Resposta com cara de pessoa | Marca como lida, mostra "digitando..." e divide a resposta em até 3 mensagens curtas |
+| Humano assume | Se alguém da equipe responder pelo celular ou pelo WhatsApp Web, o robô **pausa sozinho** naquela conversa |
+| Devolver ao robô | Escreva `#retomar` na conversa, ou clique em **Devolver ao robô** no painel |
+| Pedido de atendente | O robô pausa, avisa o número de `transferencia.numero` pelo WhatsApp (com resumo e link da conversa) e dispara o webhook |
+| Memória | Mantém o histórico da conversa; depois de 72 horas sem mensagens (`WHATSAPP_EXPIRACAO_HORAS`), a próxima mensagem abre uma conversa nova |
+| Áudios e imagens | O agente ainda não ouve áudio nem vê imagem: pede com gentileza que a pessoa escreva |
+| Ignorados | Grupos, canais e status |
+
+> **Cuidado com bloqueio do número:** o WAHA usa o WhatsApp comum, que não é a API oficial. Disparos em massa para quem não conhece a empresa podem levar o WhatsApp a banir o número.
+> - O sistema espera de 14 a 26 segundos entre aberturas (`WHATSAPP_INTERVALO_DISPARO_MS`). Mesmo assim, prefira contatos que já conhecem a empresa e volumes moderados.
+> - Para volume alto, o caminho seguro é a API oficial do WhatsApp Business (Meta).
+
+## Google Agenda
+
+O agente usa duas ferramentas na agenda:
+- `consultar_horarios`: busca horários realmente livres na agenda e oferece duas opções.
+- `agendar_reuniao`: confere de novo se o horário está livre, cria o evento com Google Meet e envia o convite para o e-mail do cliente e para os `convidadosInternos` da campanha.
+
+**Como conectar** (opção recomendada, com a sua conta Google):
+1. No Google Cloud Console, crie um projeto e ative a **Google Calendar API**.
+2. Crie uma credencial **ID do cliente OAuth** do tipo "App para computador" e copie o ID e o segredo para `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
+3. No seu computador, rode o comando abaixo, abra o link e autorize com a conta da agenda. Copie o `GOOGLE_REFRESH_TOKEN` exibido para o `.env`.
+   ```bash
+   npm run google:autorizar
+   ```
+4. Na campanha, ajuste o bloco `sdr`:
+   - `calendarioId`: `"primary"` para a agenda principal, ou o e-mail de outra agenda.
+   - `criarMeet`: se cria o link do Google Meet.
+   - `tituloEvento`: título do evento na agenda.
+   - `convidadosInternos`: e-mail do especialista que fará a reunião.
+
+Sem o Google conectado, o agente continua agendando: registra a reunião e envia pelo webhook, para a equipe confirmar.
+
 ## Criando uma campanha para um novo cliente
 
 Copie `campanhas/sdr-exemplo.json` ou `campanhas/cobranca-exemplo.json` e ajuste:
@@ -77,10 +132,10 @@ Copie `campanhas/sdr-exemplo.json` ou `campanhas/cobranca-exemplo.json` e ajuste
 | `empresa` | Nome, descrição, site e telefone de retorno do seu cliente |
 | `agente` | Nome, cargo e tom de voz do agente |
 | `voz` | Provedor e voz (TTS), reconhecimento de fala e palavras-chave |
-| `objetivo`, `roteiro` | Abertura (aceita `{{contato.primeiroNome}}`, `{{agente.nome}}`, `{{empresa.nome}}`), etapas, encerramento e recado de caixa postal |
+| `objetivo`, `roteiro` | Abertura da ligação, `aberturaRecebida` (quando o cliente liga), `aberturaWhatsapp` (primeira mensagem no WhatsApp), etapas, encerramento e recado de caixa postal. Aceitam `{{contato.primeiroNome}}`, `{{agente.nome}}` e `{{empresa.nome}}` |
 | `conhecimento` | Arquivos `.md` com produtos e serviços, e perguntas frequentes |
 | `objecoes` | Objeções comuns e como responder |
-| `sdr` | Critérios de qualificação e janela de agenda |
+| `sdr` | Critérios de qualificação, janela de agenda e Google Agenda (`calendarioId`, `criarMeet`, `tituloEvento`, `convidadosInternos`) |
 | `cobranca` | Verificação de identidade, desconto máximo, parcelas, entrada mínima, parcela mínima, prazo e meios de pagamento |
 | `compliance` | Aviso de IA e de gravação, horários permitidos, feriados e duração máxima |
 | `transferencia` | Número de um humano para transferir |
@@ -117,4 +172,8 @@ Resultados possíveis: `reuniao_agendada`, `qualificado_sem_reuniao`, `nao_quali
 npm test
 ```
 
-O comando cobre as regras de acordo, a verificação de identidade, a agenda, os horários permitidos e a proteção do débito no prompt.
+O comando cobre:
+- as regras de acordo e a verificação de identidade;
+- a agenda: janela de horários, sugestões e fuso;
+- os horários permitidos e a proteção do débito no prompt;
+- o fluxo do WhatsApp contra um WAHA simulado: disparo, eco, humano assumindo, retomada, grupos e mensagens repetidas.

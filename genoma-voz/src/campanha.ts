@@ -50,6 +50,8 @@ export const CampanhaSchema = z.object({
     aberturaRecebida: z.string().default("Olá, aqui é {{agente.nome}}, assistente virtual da {{empresa.nome}}. Como posso te ajudar?"),
     etapas: z.array(z.string()).default([]),
     encerramento: z.string().default(""),
+    /** Primeira mensagem em conversas de WhatsApp iniciadas pela empresa. Mesmas variáveis da abertura. */
+    aberturaWhatsapp: z.string().optional(),
     /** Mensagem deixada na caixa postal. Nunca deve citar dívida ou valores. */
     caixaPostal: z.string().optional(),
   }),
@@ -72,6 +74,14 @@ export const CampanhaSchema = z.object({
       agendaInicio: Horario.default("09:00"),
       agendaFim: Horario.default("18:00"),
       diasAntecedenciaMax: z.number().int().positive().default(15),
+      /** Google Agenda: ID da agenda ("primary" = agenda principal da conta conectada). */
+      calendarioId: z.string().default("primary"),
+      /** Cria link do Google Meet no evento. */
+      criarMeet: z.boolean().default(true),
+      /** Título do evento. Aceita {{contato.nome}}, {{contato.empresa}}, {{empresa.nome}}. */
+      tituloEvento: z.string().default("Reunião {{empresa.nome}} + {{contato.nome}}"),
+      /** E-mails internos convidados para toda reunião (ex.: o especialista/closer). */
+      convidadosInternos: z.array(z.string()).default([]),
     })
     .optional(),
 

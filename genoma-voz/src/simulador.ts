@@ -23,7 +23,7 @@ const contato = ContatoSchema.parse(
 );
 const ligacao = criarLigacao(campanha.id, contato);
 const abertura = textoAbertura(campanha, contato);
-const agente = new Agente(campanha, ligacao, abertura);
+const agente = new Agente({ campanha, ligacao, canal: "voz", abertura });
 ligacao.transcricao.push({ quem: "agente", texto: abertura, em: new Date().toISOString() });
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });

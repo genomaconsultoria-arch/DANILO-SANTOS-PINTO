@@ -32,8 +32,16 @@ export interface Evento {
   dados: Record<string, unknown>;
 }
 
+export type Canal = "voz" | "whatsapp";
+
+/** Uma conversa com um contato: ligação telefônica ou conversa de WhatsApp. */
 export interface Ligacao {
   id: string;
+  canal: Canal;
+  /** WhatsApp: identificador do chat no WAHA (ex.: 5511999998888@c.us). */
+  chatId?: string;
+  /** WhatsApp: robô pausado porque um humano assumiu a conversa. */
+  pausada?: boolean;
   /** Segredo usado para autenticar o WebSocket da Twilio para esta ligação. */
   token: string;
   campanhaId: string;
@@ -56,11 +64,13 @@ function garantirPastas() {
   fs.mkdirSync(pastaLigacoes(), { recursive: true });
 }
 
-export function criarLigacao(campanhaId: string, contato: Contato): Ligacao {
+export function criarLigacao(campanhaId: string, contato: Contato, canal: Canal = "voz", chatId?: string): Ligacao {
   garantirPastas();
   const agora = new Date().toISOString();
   const lig: Ligacao = {
     id: crypto.randomUUID(),
+    canal,
+    ...(chatId ? { chatId } : {}),
     token: crypto.randomBytes(24).toString("hex"),
     campanhaId,
     contato,
@@ -97,6 +107,7 @@ export function listarLigacoes(limite = 200): Ligacao[] {
     .readdirSync(pastaLigacoes())
     .filter((f) => f.endsWith(".json"))
     .map((f) => JSON.parse(fs.readFileSync(path.join(pastaLigacoes(), f), "utf8")) as Ligacao)
+    .map((l) => ({ ...l, canal: l.canal ?? "voz" }))
     .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm))
     .slice(0, limite);
 }
@@ -119,4 +130,40 @@ export function adicionarOptout(telefone: string): void {
   const lista = new Set(lerOptouts());
   lista.add(normalizarTelefone(telefone));
   fs.writeFileSync(arquivoOptout(), JSON.stringify([...lista], null, 2));
+}
+
+// ---------- histórico da IA (necessário para conversas longas de WhatsApp) ----------
+
+const pastaHistoricos = () => path.join(config.pastaDados, "historicos");
+
+export function salvarHistorico(id: string, mensagens: unknown[]): void {
+  fs.mkdirSync(pastaHistoricos(), { recursive: true });
+  const destino = path.join(pastaHistoricos(), `${id}.json`);
+  fs.writeFileSync(`${destino}.tmp`, JSON.stringify(mensagens));
+  fs.renameSync(`${destino}.tmp`, destino);
+}
+
+export function lerHistorico(id: string): unknown[] | undefined {
+  const arq = path.join(pastaHistoricos(), `${id}.json`);
+  return fs.existsSync(arq) ? (JSON.parse(fs.readFileSync(arq, "utf8")) as unknown[]) : undefined;
+}
+
+// ---------- índice chat do WhatsApp -> conversa atual ----------
+
+const arquivoIndice = () => path.join(config.pastaDados, "whatsapp-conversas.json");
+
+function lerIndice(): Record<string, string> {
+  return fs.existsSync(arquivoIndice()) ? (JSON.parse(fs.readFileSync(arquivoIndice(), "utf8")) as Record<string, string>) : {};
+}
+
+export function conversaDoChat(chatId: string): Ligacao | undefined {
+  const id = lerIndice()[chatId];
+  return id ? obterLigacao(id) : undefined;
+}
+
+export function vincularChat(chatId: string, ligacaoId: string): void {
+  fs.mkdirSync(config.pastaDados, { recursive: true });
+  const indice = lerIndice();
+  indice[chatId] = ligacaoId;
+  fs.writeFileSync(arquivoIndice(), JSON.stringify(indice, null, 2));
 }

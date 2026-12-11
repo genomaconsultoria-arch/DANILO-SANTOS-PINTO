@@ -19,6 +19,8 @@ import { podeLigarAgora } from "./compliance.js";
 import { Agente } from "./agente.js";
 import { iniciarLigacao, clienteTwilio, twimlConversa, twimlRecado } from "./telefonia.js";
 import { textoAbertura, textoCaixaPostal } from "./prompt.js";
+import { notificarResultado } from "./resultados.js";
+import { enfileirarWhatsapp, processarEventoWaha, retomarConversa, wahaConfigurado } from "./whatsapp.js";
 
 const app = express();
 app.use(express.json({ limit: "5mb" }));
@@ -47,24 +49,6 @@ function exigirTwilio(req: Request, res: Response, next: NextFunction) {
   if (!twilio.validateRequest(config.twilio.authToken, assinatura, url, req.body ?? {}))
     return res.status(403).send("assinatura inválida");
   next();
-}
-
-// ---------------- resultados ----------------
-
-async function notificarResultado(lig: Ligacao) {
-  if (!config.webhookResultados || lig.eventos.some((e) => e.tipo === "webhook_enviado")) return;
-  const { token: _t, ...publico } = lig;
-  try {
-    const r = await fetch(config.webhookResultados, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(publico),
-    });
-    registrarEvento(lig, "webhook_enviado", { status: r.status });
-  } catch (err) {
-    registrarEvento(lig, "webhook_falhou", { erro: (err as Error).message });
-  }
-  salvarLigacao(lig);
 }
 
 // ---------------- API do painel ----------------
@@ -147,6 +131,38 @@ app.post("/api/campanhas/:id/disparar", exigirPainel, (req, res) => {
   }
   void processarFila();
   res.status(202).json({ ligacoes: criadas });
+});
+
+// ---------------- WhatsApp (WAHA) ----------------
+
+app.post("/api/campanhas/:id/whatsapp", exigirPainel, (req, res) => {
+  if (!wahaConfigurado()) return res.status(503).json({ erro: "Configure WAHA_URL no .env." });
+  let campanha: Campanha;
+  try {
+    campanha = carregarCampanha(String(req.params.id));
+  } catch (err) {
+    return res.status(404).json({ erro: (err as Error).message });
+  }
+  if (!campanha.ativa) return res.status(409).json({ erro: "Campanha inativa." });
+  const corpo = z.object({ contatos: z.array(ContatoSchema).min(1).max(500) }).safeParse(req.body);
+  if (!corpo.success) return res.status(400).json({ erro: z.prettifyError(corpo.error) });
+  const janela = podeLigarAgora(campanha.compliance);
+  if (!janela.permitido) return res.status(409).json({ erro: `Fora da janela de contato: ${janela.motivo}` });
+  res.status(202).json({ ligacoes: enfileirarWhatsapp(campanha, corpo.data.contatos) });
+});
+
+app.post("/api/conversas/:id/retomar", exigirPainel, (req, res) => {
+  const lig = retomarConversa(String(req.params.id));
+  if (!lig) return res.status(404).json({ erro: "Conversa de WhatsApp não encontrada." });
+  res.json({ ok: true });
+});
+
+/** Configure no WAHA: webhook https://SEU-DOMINIO/whatsapp/webhook?token=WAHA_TOKEN_WEBHOOK, eventos "message" e "message.any". */
+app.post("/whatsapp/webhook", (req, res) => {
+  if (!config.waha.tokenWebhook) return res.status(503).send("defina WAHA_TOKEN_WEBHOOK");
+  if (!iguais(String(req.query.token ?? ""), config.waha.tokenWebhook)) return res.status(403).send("token inválido");
+  res.sendStatus(200); // responde já; o processamento segue em segundo plano
+  processarEventoWaha(req.body).catch((err) => console.error("[whatsapp]", err));
 });
 
 // ---------------- webhooks da Twilio ----------------
@@ -285,7 +301,7 @@ function tratarConexao(ws: WebSocket) {
         lig = candidata;
         const campanha = carregarCampanha(lig.campanhaId);
         const abertura = textoAbertura(campanha, lig.contato);
-        agente = new Agente(campanha, lig, abertura);
+        agente = new Agente({ campanha, ligacao: lig, canal: "voz", abertura });
         lig.status = "em_andamento";
         lig.callSid ??= m.callSid;
         lig.transcricao.push({ quem: "agente", texto: abertura, em: new Date().toISOString() });
