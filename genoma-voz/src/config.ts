@@ -21,6 +21,8 @@ export const config = {
     accountSid: opcional("TWILIO_ACCOUNT_SID"),
     authToken: opcional("TWILIO_AUTH_TOKEN"),
     numeroOrigem: opcional("TWILIO_NUMERO_ORIGEM"),
+    /** BYOC: SID do tronco da operadora brasileira (BY...). Com ele, as ligações saem pela operadora. */
+    byocTrunkSid: opcional("TWILIO_BYOC_TRUNK_SID"),
     /** Valida a assinatura X-Twilio-Signature nos webhooks. Deixe "true" em produção. */
     validarAssinatura: opcional("TWILIO_VALIDAR_ASSINATURA", "true") === "true",
   },

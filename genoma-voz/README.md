@@ -75,6 +75,24 @@ nome;telefone;email;valorDevido;vencimento;descricaoDebito;cpfFinal
 João da Silva;11999998888;joao@ex.com;1.250,00;2026-11-10;Mensalidades out/nov;123
 ```
 
+## Telefonia (Twilio)
+
+1. **Credenciais:** no Console da Twilio, na página inicial, copie o **Account SID** e o **Auth Token** para `TWILIO_ACCOUNT_SID` e `TWILIO_AUTH_TOKEN`.
+2. **Upgrade:** em **Admin → Billing**, saia do modo de teste. No modo de teste, a Twilio só liga para números verificados e toca um aviso antes da ligação.
+3. **Número:**
+   - **Para testes:** compre qualquer número com capacidade de **Voice**.
+   - **Número brasileiro:** em **Phone Numbers → Buy a number**, escolha Brasil e siga o checklist de cadastro (CNPJ e comprovante de endereço). A análise leva alguns dias úteis.
+   - Coloque o número em `TWILIO_NUMERO_ORIGEM`, no formato `+55...`.
+4. **Ligações recebidas (opcional):** no número comprado, em *A call comes in*, use o **Webhook** `https://SEU-DOMINIO/twilio/entrada?campanha=ID` com método **POST**.
+5. **Voz:** sem configurar nada, a Twilio usa a voz padrão do ElevenLabs para o idioma. Para escolher outra, preencha `voz.voz` na campanha (veja "Picking a voice" na documentação da ConversationRelay).
+6. **Conferir tudo:** rode o comando abaixo. Ele mostra o que está certo e o que falta, sem fazer ligações.
+   ```bash
+   npm run verificar
+   ```
+7. **Primeiro teste:** no painel, dispare uma ligação para o seu próprio celular.
+
+**Operadora brasileira (BYOC):** quando contratar um tronco SIP nacional, com DDD local ou 0303, conecte-o na Twilio. O caminho no Console é **Voice → Manage → BYOC Trunks**. Depois, coloque o SID do tronco (começa com `BY`) em `TWILIO_BYOC_TRUNK_SID` e o número da operadora em `TWILIO_NUMERO_ORIGEM`. A partir daí, as ligações saem pela operadora e a IA continua igual.
+
 ## Agente de WhatsApp (WAHA)
 
 1. Suba o WAHA no seu servidor e conecte o número da empresa pelo QR Code. O nome da sessão vai em `WAHA_SESSAO` (padrão `default`).

@@ -33,8 +33,8 @@ export const CampanhaSchema = z.object({
     .object({
       /** Provedor de voz (TTS) do Twilio ConversationRelay: ElevenLabs, Google ou Amazon. */
       provedorTts: z.enum(["ElevenLabs", "Google", "Amazon"]).default("ElevenLabs"),
-      /** ID da voz no provedor. No ElevenLabs: "vozId-modelo-velocidade_estabilidade_similaridade". */
-      voz: z.string(),
+      /** ID da voz no provedor (ElevenLabs: "vozId-modelo-velocidade_estabilidade_similaridade"). Vazio = voz padrão do idioma. */
+      voz: z.string().optional(),
       /** Provedor de reconhecimento de fala (STT). */
       provedorStt: z.enum(["Deepgram", "Google"]).default("Deepgram"),
       /** Palavras que o reconhecimento deve priorizar (nome da empresa, produtos...). */

@@ -29,7 +29,7 @@ export function twimlConversa(c: Campanha, lig: Ligacao): string {
     welcomeGreetingInterruptible: "any",
     language: c.agente.idioma,
     ttsProvider: c.voz.provedorTts,
-    voice: c.voz.voz,
+    ...(c.voz.voz ? { voice: c.voz.voz } : {}),
     transcriptionProvider: c.voz.provedorStt,
     interruptible: "any",
     dtmfDetection: true,
@@ -57,6 +57,8 @@ export async function iniciarLigacao(c: Campanha, lig: Ligacao): Promise<string>
     statusCallbackEvent: ["completed"],
     // Gravação da chamada (avisada na abertura). Desligue com GRAVAR_LIGACOES=false.
     record: config.gravarLigacoes,
+    // Operadora brasileira conectada via BYOC (número local/0303, custo menor).
+    ...(config.twilio.byocTrunkSid ? { byoc: config.twilio.byocTrunkSid } : {}),
   });
   return chamada.sid;
 }

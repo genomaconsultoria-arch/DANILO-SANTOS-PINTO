@@ -9,7 +9,8 @@
     "simular": "tsx src/simulador.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "google:autorizar": "tsx src/google-autorizar.ts"
+    "google:autorizar": "tsx src/google-autorizar.ts",
+    "verificar": "tsx src/verificar.ts"
   },
   "keywords": [],
   "author": "",
