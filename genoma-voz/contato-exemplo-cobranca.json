@@ -1,0 +1,12 @@
+{
+  "nome": "João da Silva",
+  "telefone": "+5511999998888",
+  "email": "joao@exemplo.com",
+  "dados": {
+    "valorDevido": "1.250,00",
+    "vencimento": "2026-11-10",
+    "descricaoDebito": "Mensalidades de outubro e novembro",
+    "contrato": "CT-2024-0042",
+    "cpfFinal": "123"
+  }
+}
