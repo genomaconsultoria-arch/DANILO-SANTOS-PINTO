@@ -47,8 +47,8 @@ export const config = {
   /** Voz humanizada no WhatsApp (ElevenLabs): responde em áudio e entende áudios do cliente. */
   elevenlabs: {
     apiKey: opcional("ELEVENLABS_API_KEY"),
-    /** ID da voz (ElevenLabs > Voices). Padrão: Rafaella, feminina brasileira para atendimento. */
-    vozId: opcional("ELEVENLABS_VOZ_ID", "J7YJHN3HA03m6jg4lzBk"),
+    /** ID da voz (ElevenLabs > Voices). Padrão: "Genoma – Atendimento", feminina, sotaque mineiro puxado para o paulista. */
+    vozId: opcional("ELEVENLABS_VOZ_ID", "6AQd9ZjEpD3Cw0MZOeLC"),
     modelo: opcional("ELEVENLABS_MODELO", "eleven_multilingual_v2"),
     modeloTranscricao: opcional("ELEVENLABS_MODELO_TRANSCRICAO", "scribe_v1"),
     estabilidade: Number(opcional("ELEVENLABS_ESTABILIDADE", "0.45")),
