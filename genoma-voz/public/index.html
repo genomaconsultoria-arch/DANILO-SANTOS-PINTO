@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genoma Voz — Painel de Atendimento</title>
+<link rel="icon" href="logo-genoma-vertical.png">
+<style>
+  :root { --azul:#1e3a5f; --escuro:#0d141a; --verde:#2e7d32; --laranja:#f26a21; --fundo:#f2f6fc; --borda:#d9e2ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Montserrat", system-ui, -apple-system, Segoe UI, sans-serif; background:var(--fundo); color:var(--escuro); }
+  header { background:#fff; border-bottom:4px solid var(--azul); padding:12px 24px; display:flex; align-items:center; gap:16px; }
+  header img { height:56px; }
+  header h1 { font-size:18px; color:var(--azul); margin:0 0 0 auto; font-weight:600; }
+  main { max-width:1200px; margin:24px auto; padding:0 16px; display:grid; gap:20px; }
+  section { background:#fff; border:1px solid var(--borda); border-radius:10px; padding:18px 20px; }
+  h2 { margin:0 0 12px; font-size:16px; color:var(--azul); }
+  label { font-size:13px; font-weight:600; display:block; margin:8px 0 4px; }
+  input, select, textarea { width:100%; padding:8px 10px; border:1px solid var(--borda); border-radius:6px; font:inherit; font-size:14px; }
+  textarea { min-height:110px; font-family: ui-monospace, monospace; font-size:12px; }
+  button { background:var(--azul); color:#fff; border:0; border-radius:6px; padding:9px 16px; font-weight:600; cursor:pointer; margin-top:10px; }
+  button.sec { background:#fff; color:var(--azul); border:1px solid var(--azul); }
+  .linha { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--borda); vertical-align:top; }
+  th { color:var(--azul); }
+  tr.clicavel { cursor:pointer; } tr.clicavel:hover { background:var(--fundo); }
+  .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#e8eef6; color:var(--azul); }
+  .tag.bom { background:#e3f3e4; color:var(--verde); } .tag.ruim { background:#fde9df; color:#b4471a; }
+  .kpis { display:grid; grid-template-columns: repeat(5, 1fr); gap:12px; }
+  .kpi { background:var(--fundo); border-radius:8px; padding:12px; } .kpi b { font-size:22px; color:var(--azul); display:block; }
+  .msg { font-size:13px; margin-top:8px; white-space:pre-wrap; }
+  .transcricao p { margin:6px 0; } .transcricao .agente { color:var(--azul); } .transcricao .cliente { color:var(--verde); }
+  footer { text-align:center; font-size:12px; color:#6b7a89; padding:24px; }
+  @media (max-width: 800px) { .linha, .kpis { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-genoma-horizontal.png" alt="Genoma Consultoria">
+  <h1>Agentes de Voz e WhatsApp — SDR e Cobrança</h1>
+</header>
+<main>
+  <section>
+    <h2>Acesso</h2>
+    <label for="token">Token do painel (PAINEL_TOKEN)</label>
+    <input id="token" type="password" placeholder="cole o token configurado no servidor">
+    <button onclick="salvarToken()">Entrar</button>
+    <div id="msgAcesso" class="msg"></div>
+  </section>
+
+  <section>
+    <h2>Indicadores</h2>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section>
+    <h2>Disparar ligações</h2>
+    <div class="linha">
+      <div>
+        <label for="campanha">Campanha</label>
+        <select id="campanha"></select>
+        <div id="descCampanha" class="msg"></div>
+        <label for="csv">Arquivo CSV de contatos</label>
+        <input id="csv" type="file" accept=".csv,text/csv" onchange="lerCsv(event)">
+      </div>
+      <div>
+        <label for="contatos">Contatos (CSV: nome;telefone;email;demais colunas viram dados)</label>
+        <textarea id="contatos" placeholder="nome;telefone;email;valorDevido;vencimento;cpfFinal&#10;João da Silva;+5511999998888;joao@ex.com;1.250,00;2026-11-10;123"></textarea>
+      </div>
+    </div>
+    <button onclick="disparar('ligacao')">📞 Iniciar ligações</button>
+    <button onclick="disparar('whatsapp')" class="sec">💬 Iniciar conversas no WhatsApp</button>
+    <div id="msgDisparo" class="msg"></div>
+  </section>
+
+  <section>
+    <h2>Ligações recentes <button class="sec" onclick="carregarLigacoes()">Atualizar</button></h2>
+    <table>
+      <thead><tr><th>Quando</th><th>Canal</th><th>Contato</th><th>Campanha</th><th>Status</th><th>Resultado</th><th>Resumo</th></tr></thead>
+      <tbody id="ligacoes"></tbody>
+    </table>
+  </section>
+
+  <section id="detalhe" hidden>
+    <h2>Detalhe da ligação</h2>
+    <div id="conteudoDetalhe"></div>
+  </section>
+</main>
+<footer>Genoma Consultoria Empresarial · genomaconsultoria.com</footer>
+
+<script>
+const BONS = ["reuniao_agendada", "acordo_fechado", "promessa_pagamento", "qualificado_sem_reuniao", "retorno_agendado"];
+const RUINS = ["falha", "optout", "recusou", "nao_qualificado", "pessoa_errada"];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const token = () => localStorage.getItem("painelToken") || "";
+let campanhas = [];
+
+async function api(caminho, opcoes = {}) {
+  const r = await fetch(caminho, { ...opcoes, headers: { "content-type": "application/json", "x-painel-token": token(), ...(opcoes.headers || {}) } });
+  const corpo = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(corpo.erro || `Erro ${r.status}`);
+  return corpo;
+}
+
+function salvarToken() {
+  localStorage.setItem("painelToken", document.getElementById("token").value.trim());
+  iniciar();
+}
+
+async function iniciar() {
+  const msg = document.getElementById("msgAcesso");
+  try {
+    campanhas = await api("/api/campanhas");
+    msg.textContent = "Conectado.";
+    const sel = document.getElementById("campanha");
+    sel.innerHTML = campanhas.map((c) => `<option value="${esc(c.id)}">${esc(c.id)} — ${c.tipo === "sdr" ? "SDR" : "Cobrança"} (${esc(c.empresa)})${c.ativa ? "" : " [inativa]"}</option>`).join("");
+    sel.onchange = descrever; descrever();
+    carregarLigacoes();
+  } catch (e) { msg.textContent = e.message; }
+}
+
+function descrever() {
+  const c = campanhas.find((x) => x.id === document.getElementById("campanha").value);
+  document.getElementById("descCampanha").textContent = c ? `Agente: ${c.agente}. Objetivo: ${c.objetivo}` : "";
+}
+
+function lerCsv(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  f.text().then((t) => (document.getElementById("contatos").value = t.trim()));
+}
+
+function parseCsv(texto) {
+  const linhas = texto.split(/\r?\n/).filter((l) => l.trim());
+  const sep = linhas[0].includes(";") ? ";" : ",";
+  const cab = linhas[0].split(sep).map((h) => h.trim());
+  return linhas.slice(1).map((l) => {
+    const v = l.split(sep).map((x) => x.trim());
+    const contato = { dados: {} };
+    cab.forEach((h, i) => {
+      if (["nome", "telefone", "email", "empresa", "cargo"].includes(h)) contato[h] = v[i];
+      else if (v[i]) contato.dados[h] = v[i];
+    });
+    if (contato.telefone && !contato.telefone.startsWith("+")) contato.telefone = "+55" + contato.telefone.replace(/\D/g, "");
+    if (!contato.email) delete contato.email;
+    return contato;
+  });
+}
+
+async function disparar(canal) {
+  const msg = document.getElementById("msgDisparo");
+  try {
+    const contatos = parseCsv(document.getElementById("contatos").value);
+    if (!contatos.length) throw new Error("Nenhum contato informado.");
+    const id = document.getElementById("campanha").value;
+    const nomeAcao = canal === "whatsapp" ? "conversa(s) no WhatsApp" : "ligação(ões)";
+    if (!confirm(`Iniciar ${contatos.length} ${nomeAcao} na campanha "${id}"?`)) return;
+    const rota = canal === "whatsapp" ? "whatsapp" : "disparar";
+    const r = await api(`/api/campanhas/${encodeURIComponent(id)}/${rota}`, { method: "POST", body: JSON.stringify({ contatos }) });
+    msg.textContent = r.ligacoes.map((l) => `${l.telefone}: ${l.status}`).join("\n");
+    setTimeout(carregarLigacoes, 1500);
+  } catch (e) { msg.textContent = e.message; }
+}
+
+async function carregarLigacoes() {
+  try {
+    const ls = await api("/api/ligacoes");
+    const total = ls.length;
+    const atendidas = ls.filter((l) => l.transcricao.some((t) => t.quem === "cliente")).length;
+    const conta = (r) => ls.filter((l) => l.resultado === r).length;
+    document.getElementById("kpis").innerHTML = [
+      ["Contatos", total], ["Conversas", atendidas], ["Reuniões", conta("reuniao_agendada")],
+      ["Acordos + promessas", conta("acordo_fechado") + conta("promessa_pagamento")], ["Opt-out", conta("optout")],
+    ].map(([n, v]) => `<div class="kpi"><b>${v}</b>${n}</div>`).join("");
+    document.getElementById("ligacoes").innerHTML = ls.map((l) => {
+      const cls = BONS.includes(l.resultado) ? "bom" : RUINS.includes(l.resultado) ? "ruim" : "";
+      return `<tr class="clicavel" onclick="detalhar('${esc(l.id)}')">
+        <td>${esc(new Date(l.criadaEm).toLocaleString("pt-BR"))}</td>
+        <td>${l.canal === "whatsapp" ? "💬 WhatsApp" : "📞 Voz"}${l.pausada ? '<br><span class="tag ruim">com humano</span>' : ""}</td>
+        <td>${esc(l.contato.nome)}<br><small>${esc(l.contato.telefone)}</small></td>
+        <td>${esc(l.campanhaId)}</td><td>${esc(l.status)}</td>
+        <td><span class="tag ${cls}">${esc(l.resultado.replaceAll("_", " "))}</span></td>
+        <td>${esc(l.resumo || "")}</td></tr>`;
+    }).join("");
+  } catch (e) { document.getElementById("msgAcesso").textContent = e.message; }
+}
+
+async function detalhar(id) {
+  const l = await api(`/api/ligacoes/${id}`);
+  const box = document.getElementById("detalhe"); box.hidden = false;
+  document.getElementById("conteudoDetalhe").innerHTML = `
+    <p><b>${esc(l.contato.nome)}</b> · ${esc(l.contato.telefone)} · ${l.canal === "whatsapp" ? "WhatsApp" : "Voz"} · resultado: <b>${esc(l.resultado)}</b></p>
+    ${l.pausada ? `<p><span class="tag ruim">Atendimento com humano</span> <button class="sec" onclick="retomar('${esc(l.id)}')">Devolver ao robô</button></p>` : ""}
+    <h2>Transcrição</h2>
+    <div class="transcricao">${l.transcricao.map((t) => `<p class="${t.quem}"><b>${t.quem === "agente" ? "Agente" : "Cliente"}:</b> ${esc(t.texto)}</p>`).join("") || "<p>Sem conversa.</p>"}</div>
+    <h2>Eventos</h2>
+    <table>${l.eventos.map((e) => `<tr><td>${esc(new Date(e.em).toLocaleTimeString("pt-BR"))}</td><td>${esc(e.tipo)}</td><td><small>${esc(JSON.stringify(e.dados))}</small></td></tr>`).join("")}</table>`;
+  box.scrollIntoView({ behavior: "smooth" });
+}
+
+async function retomar(id) {
+  await api(`/api/conversas/${id}/retomar`, { method: "POST" });
+  detalhar(id); carregarLigacoes();
+}
+
+document.getElementById("token").value = token();
+if (token()) iniciar();
+</script>
+</body>
+</html>
