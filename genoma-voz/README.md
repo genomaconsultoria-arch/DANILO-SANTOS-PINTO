@@ -126,6 +126,7 @@ Com `ELEVENLABS_API_KEY` preenchida, o WhatsApp passa a:
 
 - **entender áudios** do cliente: o áudio é transcrito e a IA responde ao que foi dito;
 - **responder em áudio** com a voz escolhida (padrão: *Genoma – Atendimento*, feminina, sotaque mineiro puxado para o paulista). Enquanto gera, aparece "gravando áudio..." para o cliente;
+- **voz com jeito de gente**: o modelo padrão é o `eleven_v3`, que respira, ri baixinho e hesita. A IA escreve com "então", "olha", "né", "hum" e, às vezes, marcações como `[exhales]` ou `[laughs softly]`. Essas marcações só existem no áudio: nunca aparecem por escrito para o cliente. Se o `eleven_v3` não estiver disponível na sua conta, o sistema usa o `eleven_multilingual_v2` sozinho (sem as respirações);
 - mandar **por escrito** o que não dá para anotar ouvindo: links, chaves Pix, e-mails, boletos e protocolos;
 - se a ElevenLabs falhar, responder **em texto** (o cliente nunca fica sem resposta).
 

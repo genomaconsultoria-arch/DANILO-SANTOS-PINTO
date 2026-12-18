@@ -12,7 +12,7 @@ vi.mock("../src/agente.js", () => ({
     ctx = { acoes: {} };
     async responder(texto: string) {
       recebidoPelaIa.push(texto);
-      return "Claro, te explico agora mesmo! *Fica R$ 980,00* 😊\n\nSegue a proposta: https://genomaconsultoria.com/proposta";
+      return "Claro, [exhales] te explico agora mesmo! *Fica R$ 980,00* 😊\n\n[laughs softly] Segue a proposta: https://genomaconsultoria.com/proposta";
     }
   },
 }));
@@ -103,8 +103,9 @@ describe("WhatsApp com voz (ElevenLabs)", () => {
     await vi.waitFor(() => expect(chamadasWaha.some((c) => c.caminho === "/api/sendText")).toBe(true), { timeout: 15000 });
     const tts = chamadasEleven.find((c) => c.caminho.startsWith("/text-to-speech/voz-teste"))!;
     const pedidoTts = JSON.parse(tts.corpo);
-    expect(pedidoTts.text).toBe("Claro, te explico agora mesmo! Fica R$ 980,00"); // sem asteriscos nem emoji
-    expect(pedidoTts.model_id).toBe("eleven_multilingual_v2");
+    expect(pedidoTts.text).toBe("Claro, [exhales] te explico agora mesmo! Fica R$ 980,00"); // sem asteriscos nem emoji, com a respiração
+    expect(pedidoTts.model_id).toBe("eleven_v3");
+    expect(pedidoTts.voice_settings.stability).toBe(0.5);
 
     const voz = chamadasWaha.find((c) => c.caminho === "/api/sendVoice")!;
     expect(voz.corpo).toMatchObject({ chatId: chat, convert: true, session: "default" });
@@ -112,7 +113,7 @@ describe("WhatsApp com voz (ElevenLabs)", () => {
     expect(chamadasWaha.some((c) => c.caminho === "/api/default/presence" && c.corpo.presence === "recording")).toBe(true);
 
     const textos = chamadasWaha.filter((c) => c.caminho === "/api/sendText").map((c) => c.corpo.text);
-    expect(textos).toEqual(["Segue a proposta: https://genomaconsultoria.com/proposta"]);
+    expect(textos).toEqual(["Segue a proposta: https://genomaconsultoria.com/proposta"]); // marcação [..] não vai por escrito
 
     // eco do áudio enviado pelo próprio robô não pausa a conversa
     await wpp.processarEventoWaha({ event: "message.any", session: "default", payload: { id: "eco1", fromMe: true, to: chat, hasMedia: true, type: "ptt" } });

@@ -49,9 +49,10 @@ export const config = {
     apiKey: opcional("ELEVENLABS_API_KEY"),
     /** ID da voz (ElevenLabs > Voices). Padrão: "Genoma – Atendimento", feminina, sotaque mineiro puxado para o paulista. */
     vozId: opcional("ELEVENLABS_VOZ_ID", "6AQd9ZjEpD3Cw0MZOeLC"),
-    modelo: opcional("ELEVENLABS_MODELO", "eleven_multilingual_v2"),
+    /** eleven_v3: voz expressiva, com respiração, risos e hesitações. Se for recusado, cai para eleven_multilingual_v2. */
+    modelo: opcional("ELEVENLABS_MODELO", "eleven_v3"),
     modeloTranscricao: opcional("ELEVENLABS_MODELO_TRANSCRICAO", "scribe_v1"),
-    estabilidade: Number(opcional("ELEVENLABS_ESTABILIDADE", "0.45")),
+    estabilidade: Number(opcional("ELEVENLABS_ESTABILIDADE", "0.4")),
     similaridade: Number(opcional("ELEVENLABS_SIMILARIDADE", "0.8")),
     velocidade: Number(opcional("ELEVENLABS_VELOCIDADE", "1.0")),
     /** Só para testes. */

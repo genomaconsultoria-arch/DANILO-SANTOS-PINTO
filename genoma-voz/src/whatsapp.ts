@@ -17,7 +17,7 @@ import { podeLigarAgora } from "./compliance.js";
 import { Agente } from "./agente.js";
 import { textoAberturaWhatsapp } from "./prompt.js";
 import { notificarResultado } from "./resultados.js";
-import { elevenlabsConfigurado, gerarAudio, precisaIrPorEscrito, textoParaFala, transcreverAudio } from "./elevenlabs.js";
+import { elevenlabsConfigurado, gerarAudio, precisaIrPorEscrito, semTags, textoParaFala, transcreverAudio } from "./elevenlabs.js";
 
 /**
  * Agente de texto no WhatsApp usando o WAHA (WhatsApp HTTP API).
@@ -47,7 +47,9 @@ async function waha<T = unknown>(metodo: "GET" | "POST", caminho: string, corpo?
 
 const enviadosRecentes = new Map<string, string[]>(); // chatId -> últimos textos enviados pelo robô
 
-async function enviarTexto(chatId: string, texto: string) {
+async function enviarTexto(chatId: string, textoOriginal: string) {
+  const texto = semTags(textoOriginal); // marcações como [exhales] são só para a voz
+  if (!texto) return;
   const lista = enviadosRecentes.get(chatId) ?? [];
   lista.push(texto.trim());
   enviadosRecentes.set(chatId, lista.slice(-20));
@@ -101,12 +103,13 @@ async function chatIdDoTelefone(telefone: string): Promise<string | null> {
 
 /** Envia a resposta como uma pessoa: várias mensagens curtas, com "digitando..." proporcional ao tamanho. */
 async function enviarComoPessoa(chatId: string, texto: string, emAudio = false) {
-  const partes = texto
+  let partes = texto
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
     .slice(0, 4);
   if (emAudio && elevenlabsConfigurado()) return enviarFalando(chatId, partes);
+  partes = partes.map(semTags).filter(Boolean);
   for (const parte of partes) {
     await digitando(chatId, true);
     await esperar(Math.min(6000, 800 + parte.length * 35));
