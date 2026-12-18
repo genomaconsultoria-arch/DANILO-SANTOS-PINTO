@@ -5,7 +5,9 @@ import type { Canal, Ligacao } from "./armazenamento.js";
 import { definicoesParaClaude, executarFerramenta, type ContextoFerramenta } from "./ferramentas.js";
 import { promptDaCampanha, promptDaLigacao } from "./prompt.js";
 
-const cliente = new Anthropic();
+// Criado só na primeira conversa: assim o servidor sobe mesmo antes da chave ser cadastrada.
+let clienteCriado: Anthropic | undefined;
+const claude = () => (clienteCriado ??= new Anthropic());
 
 /** Remove marcações que soariam estranhas na voz. */
 export function limparParaVoz(texto: string): string {
@@ -77,7 +79,7 @@ export class Agente {
         texto += voz ? " " : "\n\n";
         aoGerar(voz ? " " : "\n\n");
       }
-      const stream = cliente.beta.messages.stream(
+      const stream = claude().beta.messages.stream(
         {
           model: config.claude.modelo,
           max_tokens: 16000,
