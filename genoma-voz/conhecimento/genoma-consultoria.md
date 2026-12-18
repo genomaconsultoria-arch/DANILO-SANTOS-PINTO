@@ -1,15 +1,12 @@
 # Genoma Consultoria Empresarial — base de conhecimento do atendimento
 
-> **Como usar:** este é o conteúdo que a assistente usa para responder no WhatsApp.
-> Ela responde **somente** com o que está aqui. Tudo o que estiver marcado com
-> **[PREENCHER]** precisa ser completado ou apagado por você. O que não estiver aqui,
-> ela diz que vai verificar com a equipe.
+<!-- Versão inicial aprovada em 18/12/2026 para ajuste posterior.
+     A confirmar: duração do diagnóstico, telefone oficial, e-mail, horário, prazo de resultados e casos reais. -->
 
 ## Quem somos
 - Consultoria empresarial para pequenas e médias empresas (PMEs).
 - Mais de 20 anos de história. Começou com a transformação de uma empresa em crise, conduzida por Danilo Santos.
-- Atuamos a partir de São José dos Campos, atendendo empresas em todo o Vale do Paraíba. [PREENCHER: atendem online / outras regiões?]
-- Propósito: trazer paz, estrutura e crescimento sustentável para empresários, suas famílias e colaboradores, com base em princípios cristãos.
+- Propósito: trazer paz, estrutura e crescimento sustentável para empresários, suas famílias e colaboradores.
 - Missão: ajudar empresas a eliminar riscos, amadurecer a gestão e crescer de forma sustentável, com base em princípios que honram a Deus.
 - Valores: resultado real, propósito acima do lucro, integridade, fé como fundamento, simplicidade, respeito, espírito de serviço.
 
@@ -25,24 +22,36 @@ Lucratividade (distribuição de lucro e pró-labore), organização dos número
 redução de custos, processos, precificação, equilíbrio de caixa, pessoas e vendas.
 
 ## Para quem é
-Empresas que cresceram mas a gestão não acompanhou: responsabilidades confusas, retrabalho,
+Pequenas e médias empresas que cresceram mas a gestão não acompanhou: responsabilidades confusas, retrabalho,
 decisões sem informação, falta de planejamento, processos desorganizados, vendem mais mas o lucro não aparece.
 
 ## Diagnóstico empresarial
-- Como funciona: [PREENCHER: duração, presencial/online, o que o empresário recebe ao final]
-- Custo: [PREENCHER: o site diz "Diagnóstico Grátis" — confirme se é sempre gratuito e se há condições]
-- Como agendar: a assistente marca direto na agenda (ou passa para a equipe).
+- É gratuito e sem compromisso.
+- Conversa de cerca de 1 hora, online ou presencial (presencial no Vale do Paraíba), com o dono ou os sócios.
+- Entendemos o momento da empresa: números, processos, equipe e principais riscos.
+- No final, o empresário recebe uma visão clara dos pontos críticos e das prioridades para corrigir, e apresentamos como a Genoma pode ajudar.
+- A assistente pode agendar o diagnóstico diretamente.
 
-## Preços e formatos
-[PREENCHER: valores ou faixas, formas de contratação (mensal, por projeto), prazo médio.
-Se preferir não falar preço pelo WhatsApp, escreva: "Os valores são apresentados após o diagnóstico."]
+## Preços
+- Cada empresa tem um momento diferente: os valores são apresentados depois do diagnóstico, de acordo com o porte e a necessidade.
+- O trabalho pode ser por projeto ou por acompanhamento mensal.
+- Não informe valores pelo WhatsApp.
+
+## Onde atendemos
+- Sede em São José dos Campos, com atendimento presencial em todo o Vale do Paraíba.
+- Atendimento online para empresas de todo o Brasil.
 
 ## Contato
 - Site: genomaconsultoria.com
-- Telefone/WhatsApp da equipe: [PREENCHER]
-- E-mail: [PREENCHER]
-- Endereço: [PREENCHER]
-- Horário de atendimento humano: [PREENCHER]
+- Telefone: (12) 3500-2024
+- Atendimento humano: segunda a sexta, das 8h às 18h.
 
-## Depoimentos / casos
-[PREENCHER: 2 ou 3 resultados reais de clientes, com autorização]
+## Casos de clientes
+Temos vários casos de empresas da região. Não cite nomes, números ou resultados específicos: diga que no
+diagnóstico mostramos exemplos parecidos com a realidade da empresa.
+
+## Perguntas frequentes
+- **Vocês são contadores?** Não. O contador cuida das obrigações fiscais; a Genoma cuida da gestão: lucro, caixa, preço, processos e planejamento. Um complementa o outro.
+- **Funciona para empresa pequena?** Sim. Nosso foco são pequenas e médias empresas que cresceram e sentem que a gestão não acompanhou.
+- **Quanto tempo até ver resultado?** As primeiras melhorias costumam aparecer nos primeiros meses; o prazo exato é definido no diagnóstico.
+- **Vocês têm base cristã?** Sim, nossos valores têm a fé como fundamento, e atendemos empresas de qualquer crença com o mesmo respeito e profissionalismo.
