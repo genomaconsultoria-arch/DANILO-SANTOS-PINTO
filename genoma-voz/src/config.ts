@@ -44,6 +44,28 @@ export const config = {
     expiracaoHoras: Number(opcional("WHATSAPP_EXPIRACAO_HORAS", "72")),
   },
 
+  /** Voz humanizada no WhatsApp (ElevenLabs): responde em áudio e entende áudios do cliente. */
+  elevenlabs: {
+    apiKey: opcional("ELEVENLABS_API_KEY"),
+    /** ID da voz (ElevenLabs > Voices). Padrão: Rafaella, feminina brasileira para atendimento. */
+    vozId: opcional("ELEVENLABS_VOZ_ID", "J7YJHN3HA03m6jg4lzBk"),
+    modelo: opcional("ELEVENLABS_MODELO", "eleven_multilingual_v2"),
+    modeloTranscricao: opcional("ELEVENLABS_MODELO_TRANSCRICAO", "scribe_v1"),
+    estabilidade: Number(opcional("ELEVENLABS_ESTABILIDADE", "0.45")),
+    similaridade: Number(opcional("ELEVENLABS_SIMILARIDADE", "0.8")),
+    velocidade: Number(opcional("ELEVENLABS_VELOCIDADE", "1.0")),
+    /** Só para testes. */
+    urlApi: process.env.ELEVENLABS_URL_API?.trim() || undefined,
+  },
+
+  /**
+   * Como o robô responde no WhatsApp:
+   *  audio   = sempre em áudio (links, Pix e números longos vão por escrito)
+   *  espelho = áudio quando o cliente mandou áudio; texto quando ele escreveu
+   *  texto   = sempre por escrito
+   */
+  whatsappResposta: opcional("WHATSAPP_RESPOSTA", "audio") as "audio" | "espelho" | "texto",
+
   /** Google Agenda: OAuth da conta (recomendado, permite convidar) OU conta de serviço. */
   google: {
     clientId: opcional("GOOGLE_CLIENT_ID"),

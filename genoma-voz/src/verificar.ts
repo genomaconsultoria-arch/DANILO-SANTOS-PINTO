@@ -78,6 +78,20 @@ else
     return `sessão ${config.waha.sessao} conectada${sessao.me?.id ? ` (${sessao.me.id})` : ""}`;
   });
 
+// Voz humanizada no WhatsApp (ElevenLabs)
+if (!config.elevenlabs.apiKey)
+  registrar(config.waha.url && config.whatsappResposta !== "texto" ? "aviso" : "ok", "ElevenLabs", config.waha.url ? "ELEVENLABS_API_KEY vazio — WhatsApp responde só em texto e não entende áudios" : "não usado");
+else
+  await checar("ElevenLabs", async () => {
+    const r = await fetch(`https://api.elevenlabs.io/v1/voices/${encodeURIComponent(config.elevenlabs.vozId)}`, {
+      headers: { "xi-api-key": config.elevenlabs.apiKey },
+    });
+    if (r.status === 401) throw new Error("chave inválida");
+    if (!r.ok) throw new Error(`voz ${config.elevenlabs.vozId} não encontrada (${r.status}) — adicione-a em My Voices`);
+    const voz = (await r.json()) as { name?: string };
+    return `voz "${voz.name}" — WhatsApp responde em ${config.whatsappResposta}`;
+  });
+
 // Google
 if (!agendaConfigurada()) registrar("aviso", "Google Agenda", "não conectado — reuniões serão só registradas (rode npm run google:autorizar)");
 else registrar("ok", "Google Agenda", "credenciais presentes (teste real ao agendar)");

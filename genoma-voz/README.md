@@ -120,6 +120,21 @@ O que acontece em cada conversa:
 > - O sistema espera de 14 a 26 segundos entre aberturas (`WHATSAPP_INTERVALO_DISPARO_MS`). Mesmo assim, prefira contatos que já conhecem a empresa e volumes moderados.
 > - Para volume alto, o caminho seguro é a API oficial do WhatsApp Business (Meta).
 
+### Respostas em áudio com voz humanizada (ElevenLabs)
+
+Com `ELEVENLABS_API_KEY` preenchida, o WhatsApp passa a:
+
+- **entender áudios** do cliente: o áudio é transcrito e a IA responde ao que foi dito;
+- **responder em áudio** com a voz escolhida (padrão: *Rafaella*, feminina, brasileira). Enquanto gera, aparece "gravando áudio..." para o cliente;
+- mandar **por escrito** o que não dá para anotar ouvindo: links, chaves Pix, e-mails, boletos e protocolos;
+- se a ElevenLabs falhar, responder **em texto** (o cliente nunca fica sem resposta).
+
+`WHATSAPP_RESPOSTA` escolhe o modo: `audio` (sempre), `espelho` (áudio só quando o cliente mandou áudio) ou `texto`.
+O conteúdo das respostas vem da campanha em `WHATSAPP_CAMPANHA_PADRAO` — para a Genoma, edite
+`conhecimento/genoma-consultoria.md` (complete os itens **[PREENCHER]**).
+
+Custo de referência: cerca de **US$ 0,02 a 0,03 por áudio de 15 segundos** de resposta, conforme o plano da ElevenLabs.
+
 ## Google Agenda
 
 O agente usa duas ferramentas na agenda:

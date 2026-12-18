@@ -17,6 +17,7 @@ import { podeLigarAgora } from "./compliance.js";
 import { Agente } from "./agente.js";
 import { textoAberturaWhatsapp } from "./prompt.js";
 import { notificarResultado } from "./resultados.js";
+import { elevenlabsConfigurado, gerarAudio, precisaIrPorEscrito, textoParaFala, transcreverAudio } from "./elevenlabs.js";
 
 /**
  * Agente de texto no WhatsApp usando o WAHA (WhatsApp HTTP API).
@@ -53,6 +54,36 @@ async function enviarTexto(chatId: string, texto: string) {
   await waha("POST", "/api/sendText", { chatId, text: texto });
 }
 
+// Áudios enviados pelo robô: o WAHA devolve o eco sem texto, então contamos quantos esperar.
+const audiosPendentes = new Map<string, number>();
+
+async function enviarAudio(chatId: string, mp3: Buffer) {
+  audiosPendentes.set(chatId, (audiosPendentes.get(chatId) ?? 0) + 1);
+  try {
+    await waha("POST", "/api/sendVoice", {
+      chatId,
+      file: { mimetype: "audio/mpeg", filename: "resposta.mp3", data: mp3.toString("base64") },
+      convert: true, // o WAHA converte para o formato de áudio de voz do WhatsApp (ogg/opus)
+    });
+  } catch (err) {
+    audiosPendentes.set(chatId, Math.max(0, (audiosPendentes.get(chatId) ?? 1) - 1));
+    throw err;
+  }
+}
+
+const gravando = (chatId: string, ligado: boolean) =>
+  waha("POST", `/api/${encodeURIComponent(config.waha.sessao)}/presence`, { chatId, presence: ligado ? "recording" : "paused" }).catch(() => {});
+
+/** Baixa a mídia de uma mensagem pelo WAHA (a URL pode vir com o endereço interno do WAHA). */
+async function baixarMidia(url: string): Promise<Buffer> {
+  const u = new URL(url, config.waha.url);
+  const r = await fetch(`${config.waha.url}${u.pathname}${u.search}`, {
+    headers: config.waha.apiKey ? { "x-api-key": config.waha.apiKey } : {},
+  });
+  if (!r.ok) throw new Error(`WAHA mídia ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
 const digitando = (chatId: string, ligado: boolean) =>
   waha("POST", ligado ? "/api/startTyping" : "/api/stopTyping", { chatId }).catch(() => {});
 const marcarLido = (chatId: string) => waha("POST", "/api/sendSeen", { chatId }).catch(() => {});
@@ -69,18 +100,57 @@ async function chatIdDoTelefone(telefone: string): Promise<string | null> {
 }
 
 /** Envia a resposta como uma pessoa: várias mensagens curtas, com "digitando..." proporcional ao tamanho. */
-async function enviarComoPessoa(chatId: string, texto: string) {
+async function enviarComoPessoa(chatId: string, texto: string, emAudio = false) {
   const partes = texto
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
     .slice(0, 4);
+  if (emAudio && elevenlabsConfigurado()) return enviarFalando(chatId, partes);
   for (const parte of partes) {
     await digitando(chatId, true);
     await esperar(Math.min(6000, 800 + parte.length * 35));
     await digitando(chatId, false);
     await enviarTexto(chatId, parte);
   }
+}
+
+/**
+ * Responde em áudio com voz humanizada: as partes faladas viram UM áudio (como uma pessoa
+ * gravaria), e links, Pix, e-mails e números longos vão por escrito logo depois.
+ * Se a ElevenLabs falhar, manda por escrito — o cliente nunca fica sem resposta.
+ */
+async function enviarFalando(chatId: string, partes: string[]) {
+  const falar = partes.filter((p) => !precisaIrPorEscrito(p)).map(textoParaFala).filter(Boolean);
+  const escrever = partes.filter(precisaIrPorEscrito);
+  if (falar.length) {
+    const fala = falar.join("\n\n");
+    try {
+      await gravando(chatId, true);
+      const mp3 = await gerarAudio(fala);
+      await esperar(Math.min(4000, 600 + fala.length * 15)); // tempo de "gravando áudio..."
+      await gravando(chatId, false);
+      await enviarAudio(chatId, mp3);
+    } catch (err) {
+      console.error("[whatsapp] áudio falhou, enviando texto:", (err as Error).message);
+      await gravando(chatId, false);
+      for (const p of partes.filter((x) => !precisaIrPorEscrito(x))) await enviarTexto(chatId, p);
+    }
+  }
+  for (const parte of escrever) {
+    await digitando(chatId, true);
+    await esperar(800);
+    await digitando(chatId, false);
+    await enviarTexto(chatId, parte);
+  }
+}
+
+const clienteMandouAudio = new Map<string, boolean>();
+
+function responderEmAudio(chatId: string): boolean {
+  if (config.whatsappResposta === "audio") return true;
+  if (config.whatsappResposta === "espelho") return clienteMandouAudio.get(chatId) === true;
+  return false;
 }
 
 // ---------------- conversas ----------------
@@ -144,7 +214,7 @@ async function responder(chatId: string) {
   if (resposta) {
     lig.transcricao.push({ quem: "agente", texto: resposta, em: new Date().toISOString() });
     salvarLigacao(lig);
-    await enviarComoPessoa(chatId, resposta);
+    await enviarComoPessoa(chatId, resposta, responderEmAudio(chatId));
   }
 
   const { transferirPara, encerrar } = agente.ctx.acoes;
@@ -186,6 +256,7 @@ interface EventoWaha {
     hasMedia?: boolean;
     type?: string;
     _data?: { notifyName?: string; type?: string };
+    media?: { url?: string; mimetype?: string } | null;
   };
 }
 
@@ -205,6 +276,11 @@ export async function processarEventoWaha(evento: EventoWaha): Promise<void> {
 
   // Mensagem enviada pelo próprio número: ou foi o robô, ou um humano assumiu pelo celular.
   if (m.fromMe) {
+    const pendentesAudio = audiosPendentes.get(chatId) ?? 0;
+    if (!corpo && pendentesAudio > 0 && (m.hasMedia || ehAudio(m))) {
+      audiosPendentes.set(chatId, pendentesAudio - 1); // eco do áudio que o robô acabou de mandar
+      return;
+    }
     const recentes = enviadosRecentes.get(chatId) ?? [];
     const idx = recentes.indexOf(corpo);
     if (idx >= 0) {
@@ -225,8 +301,22 @@ export async function processarEventoWaha(evento: EventoWaha): Promise<void> {
     return;
   }
 
-  const texto = corpo || (m.hasMedia ? `[a pessoa enviou um ${m.type === "ptt" || m._data?.type === "ptt" ? "áudio" : "arquivo/imagem"} que você não consegue ver nem ouvir]` : "");
+  let texto = corpo;
+  if (!texto && ehAudio(m)) {
+    texto = "[a pessoa enviou um áudio que não foi possível ouvir]";
+    if (m.media?.url && elevenlabsConfigurado()) {
+      try {
+        const transcrito = await transcreverAudio(await baixarMidia(m.media.url), m.media.mimetype ?? "audio/ogg");
+        if (transcrito) texto = `🎤 (áudio) ${transcrito}`;
+      } catch (err) {
+        console.error("[whatsapp] não consegui transcrever o áudio:", (err as Error).message);
+      }
+    }
+  } else if (!texto && m.hasMedia) {
+    texto = "[a pessoa enviou um arquivo/imagem que você não consegue ver]";
+  }
   if (!texto) return;
+  clienteMandouAudio.set(chatId, ehAudio(m));
 
   let lig = conversaDoChat(chatId);
   if (lig && (lig.status === "finalizada" || expirou(lig))) {
@@ -252,6 +342,10 @@ export async function processarEventoWaha(evento: EventoWaha): Promise<void> {
   lig.transcricao.push({ quem: "cliente", texto, em: new Date().toISOString() });
   salvarLigacao(lig);
   if (!lig.pausada) agendarResposta(chatId, texto);
+}
+
+function ehAudio(m: NonNullable<EventoWaha["payload"]>): boolean {
+  return m.type === "ptt" || m.type === "audio" || m._data?.type === "ptt" || m._data?.type === "audio" || /^audio\//.test(m.media?.mimetype ?? "");
 }
 
 // ---------------- disparo ativo ----------------
